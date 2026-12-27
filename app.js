@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=8,DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=9,DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
@@ -92,6 +92,12 @@ async function seite(k,n,bleib){const c=C.b.find(x=>x.k===k);n=Math.max(1,Math.m
   if(!bleib)$('td').open=!ok;const P=await text(k);if(da())$('tx').textContent=P[n-1]?.trim()||'Kein Text auf dieser Seite.'}catch{if(da())$('tx').textContent='Seite konnte nicht geladen werden.'}}
 $('zu').onclick=()=>{cur=null;$('pz').hidden=!$('pt').textContent;zeichnet?.cancel();$('v').hidden=true;$('kopf').hidden=$('st').hidden=$('li').hidden=false;scrollTo(0,y)};
 $('vor').onclick=()=>seite(cur[0],cur[1]-1);$('nach').onclick=()=>seite(cur[0],cur[1]+1);$('sn').onchange=e=>seite(cur[0],+e.target.value);
+// Wischen blättert. Vergrößerte Seiten verschiebt der Finger, der Bildschirmrand bleibt für die Zurück-Geste frei, zwei Finger zoomen.
+let wi=null;const bi=$('bi'),lupe=()=>(window.visualViewport?.scale||1)>1.02,zug=(x,t)=>{const e=bi.firstElementChild;if(e){e.style.transition=t?'transform .18s':'none';e.style.transform=x?'translateX('+x+'px)':''}};
+bi.addEventListener('touchstart',e=>{if(wi)zug(0,true);const t=e.touches[0];wi=e.touches.length===1&&zoom===1&&!lupe()&&t.clientX>22&&t.clientX<innerWidth-22?{x:t.clientX,y:t.clientY,z:Date.now(),q:null,d:0}:null},{passive:true});
+bi.addEventListener('touchmove',e=>{if(!wi)return;if(e.touches.length>1){zug(0,true);wi=null;return}const t=e.touches[0],dx=t.clientX-wi.x,dy=t.clientY-wi.y;if(wi.q===null&&Math.hypot(dx,dy)>10)wi.q=Math.abs(dx)>Math.abs(dy)*1.4;if(!wi.q)return;if(e.cancelable)e.preventDefault();wi.d=dx;const c=C.b.find(x=>x.k===cur[0]),ende=dx>0?cur[1]<=1:cur[1]>=c.n;zug(ende?dx*.25:dx,false)},{passive:false});
+bi.addEventListener('touchend',()=>{const w=wi;wi=null;if(!w?.q||!cur)return;const c=C.b.find(x=>x.k===cur[0]),n=cur[1]+(w.d<0?1:-1),weit=Math.abs(w.d)>Math.min(110,innerWidth*.22)||(Math.abs(w.d)>40&&Date.now()-w.z<300);if(!weit||n<1||n>c.n){zug(0,true);return}seite(cur[0],n)});
+bi.addEventListener('touchcancel',()=>{if(wi)zug(0,true);wi=null});
 const stufe=z=>{zoom=z;$('kl').disabled=zoom<=1;$('gr').disabled=zoom>=3;if(cur)seite(cur[0],cur[1],true)};
 $('gr').onclick=()=>stufe(Math.min(3,zoom+.5));$('kl').onclick=()=>stufe(Math.max(1,zoom-.5));
 let dreh;addEventListener('resize',()=>{clearTimeout(dreh);const b=innerWidth;dreh=setTimeout(()=>{if(cur&&b!==breite){breite=b;seite(cur[0],cur[1],true)}breite=b},250)});let breite=innerWidth;

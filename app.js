@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=7,DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=8,DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
@@ -46,7 +46,7 @@ const OHNE=['perfinit','rcfskript','aenderungen'];// nur Text, kein PDF
 const zeit=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function haken(art,titel,zeilen){$('pz').hidden=!!cur;$('pz').className=art;$('pi').textContent=art==='gut'?'✓':art==='warn'?'!':'…';$('pt').textContent=titel;$('pd').replaceChildren(...zeilen.map(z=>{const l=document.createElement('li');l.textContent=z;return l}))}
 let prueft=false;
-async function pruefe(){if(!C||prueft)return;prueft=true;try{
+async function pruefe(){if(C)$('tb').hidden=false;if(!C||prueft)return;prueft=true;try{
  const st=await hol('stand'),K=new Set(await new Promise((o,x)=>{const q=db.transaction('d').objectStore('d').getAllKeys();q.onsuccess=()=>o(q.result);q.onerror=()=>x(q.error)}));let fehlt=[];
  for(const c of C.b){if(!K.has('t/'+c.k+'.txt.gz')){fehlt.push(c.t);continue}if(OHNE.includes(c.k))continue;const m=await hol('dok/'+c.k);let ok=!!m;for(let i=0;ok&&i<Math.ceil(m.n/STK);i++)ok=K.has('d/'+c.k+'.'+i);if(!ok)fehlt.push(c.t)}
  for(const a of C.a)for(let i=0;i<a.p;i++)if(!K.has('a/'+a.f+'.'+i)){fehlt.push('Audio: '+a.t);break}
@@ -60,6 +60,11 @@ async function pruefe(){if(!C||prueft)return;prueft=true;try{
  if(!start){haken('lauf','Offline-Start wird eingerichtet',['Bitte die App einmal schließen und wieder öffnen.']);return}
  haken('gut',neu?'Alles geprüft und aktuell':'Vollständig und offline bereit',['Alle '+C.b.length+' Unterlagen sind vollständig gespeichert.','Die App startet und sucht ohne Internet.','App-Version '+APP+(neu?', das ist die neueste.':zul?', zuletzt online geprüft am '+zeit(zul)+'.':', noch nicht online geprüft.'),'Stand der Handbücher: '+C.stand+'. Neue Revisionen erkennt die App nicht.'])
  }catch(e){haken('warn','Prüfung nicht möglich',[e?.message||String(e)])}finally{prueft=false}}
+// Link zur App: Fenster mit Kopieren und Teilen. Der Schlüssel kommt aus dem Gerätespeicher, nie aus dem Quelltext.
+$('tb').onclick=async()=>{const s=await hol('schluessel').catch(()=>null);if(!s)return;$('lu').value=location.origin+location.pathname.replace(/index\.html$/,'')+'#'+s;$('lm').textContent='';$('ls').hidden=!navigator.share;$('ld').showModal();$('lc').focus()};
+$('lc').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText($('lu').value);ok=true}catch{$('lu').focus();$('lu').setSelectionRange(0,999);try{ok=document.execCommand('copy')}catch{}}$('lm').textContent=ok?'✓ Link kopiert':'Kopieren ging nicht. Der Link ist markiert, bitte lange darauf tippen und kopieren.'};
+$('ls').onclick=async()=>{try{await navigator.share({title:'Handbücher BOX',url:$('lu').value})}catch(e){if(e?.name!=='AbortError')$('lm').textContent='Teilen ging nicht. Bitte „Kopieren“ benutzen.'}};
+$('lz2').onclick=()=>$('ld').close();$('ld').onclick=e=>{if(e.target===$('ld')){const b=$('ld').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('ld').close()}};
 $('pn').onclick=()=>{haken('lauf','Wird geprüft',[]);pruefe()};
 $('lad').onclick=laden;
 $('lk').addEventListener('input',()=>{if(/#[\w-]{43}$/.test($('lk').value.trim())){$('ein').hidden=true;laden()}});

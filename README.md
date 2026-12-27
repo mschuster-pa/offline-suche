@@ -1,3 +1,3 @@
-# Offline-Suche
+# Handbücher BOX
 
-Inhalte unter daten/ sind verschlüsselt.
+Inhalte unter p/ sind verschlüsselt.

@@ -12,20 +12,28 @@ async function text(k){if(T[k])return T[k];const b=await hol('t/'+k+'.txt.gz');i
 
 // Laden: daten/index.json + daten/<i>.bin (AES-GCM). Schlüssel kommt aus dem Link (#...), verlässt das Gerät nie.
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-let laeuft=false;
-async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hidden=true;pr.hidden=false;let wach;
+let laeuft=false,wecker=null;
+const warte=ms=>new Promise(o=>{const t=setTimeout(o,ms);wecker=()=>{clearTimeout(t);o()}}),mb=b=>(b/1e6).toFixed(b<1e7?1:0).replace('.',',');
+const lz=t=>{$('lz').textContent=t;$('lz').hidden=!t};
+// Kleine Pakete, Fortschritt je Byte. Reißt die Verbindung ab oder kommt 15 s nichts, wird dasselbe Paket neu geholt.
+async function paket(u,melde){for(let v=0;;v++){const ac=new AbortController;let t;const uhr=()=>{clearTimeout(t);t=setTimeout(()=>ac.abort(),15000)};
+ try{uhr();const r=await fetch(u,{cache:'no-store',signal:ac.signal});if(r.status===404)throw Error('weg');if(!r.ok)throw Error('netz');const L=[];let n=0;
+  if(r.body?.getReader){const l=r.body.getReader();for(;;){const{done,value}=await l.read();if(done)break;uhr();L.push(value);n+=value.length;melde(n)}}else{const x=new Uint8Array(await r.arrayBuffer());L.push(x);n=x.length}
+  const z=new Uint8Array(n);let o=0;for(const x of L){z.set(x,o);o+=x.length}clearTimeout(t);return z
+ }catch(e){clearTimeout(t);if(e?.message==='weg')throw Error('Die Daten sind nicht mehr online. Bitte bei Claude melden.');melde(0);const s=Math.min(30,2*2**Math.min(v,4));lz((navigator.onLine===false?'Keine Internetverbindung.':'Verbindung abgerissen.')+' Neuer Versuch in '+s+' Sekunden, es geht an derselben Stelle weiter.');await warte(s*1000)}}}
+async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hidden=true;let wach,k;
  try{let s=/#([\w-]{43})$/.exec($('lk').value.trim())?.[1]||await hol('schluessel')||/#([\w-]{43})$/.exec(location.hash)?.[1];if(!s){$('ein').hidden=false;throw Error('Der persönliche Link fehlt noch.')}
-  const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);
-  try{await navigator.storage?.persist?.()}catch{}try{wach=await navigator.wakeLock?.request('screen')}catch{}
-  const I=await(await netz('daten/index.json')).json();let st=await hol('stand');if(st?.v!==I.v){await loesch();for(const k in T){delete T[k];delete KS[k]}C=null;st={v:I.v,i:0}}
-  for(let i=st.i;i<I.n;i++){pr.value=i/I.n;$('st').textContent='Handbücher werden geladen: '+Math.round(i/I.n*100)+' % von '+Math.round(I.mb)+' MB. Lass die App bitte offen.';
-   const r=new Uint8Array(await(await netz('daten/'+i+'.bin?'+I.v)).arrayBuffer());let k;try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
+  const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);$('ein').hidden=true;pr.hidden=false;if(!C)$('st').textContent='';lz('Verbindung wird aufgebaut …');
+  try{navigator.storage?.persist?.().catch?.(()=>{})}catch{}try{navigator.wakeLock?.request('screen').then(w=>{wach=w;if(!laeuft)w.release()}).catch(()=>{})}catch{}
+  const I=JSON.parse(new TextDecoder().decode(await paket('p/index.json?'+Date.now(),()=>{}))),ges=I.g.reduce((a,x)=>a+x,0);let st=await hol('stand');if(st?.v!==I.v){await loesch();for(const x in T){delete T[x];delete KS[x]}C=null;st={v:I.v,i:0}}
+  let fertig=I.g.slice(0,st.i).reduce((a,x)=>a+x,0);const t0=Date.now(),ab=fertig,zeig=n=>{const da=fertig+n,sek=(Date.now()-t0)/1000,v=(da-ab)/sek,rest=v>0?(ges-da)/v/60:0;pr.value=da/ges;lz((C?'Du kannst schon suchen. Originalseiten und Audio laden noch: ':'Handbücher werden geladen: ')+mb(da)+' von '+mb(ges)+' MB'+(sek>8&&rest?', noch etwa '+(rest<1.5?'1 Minute':Math.round(rest)+' Minuten'):'')+'. App bitte offen lassen.')};
+  for(let i=st.i;i<I.g.length;i++){zeig(0);const r=await paket('p/'+i+'.bin?'+I.v,zeig);try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{if(r.length!==I.g[i]){i--;continue}await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
    const l=new DataView(k).getUint32(0),H=JSON.parse(new TextDecoder().decode(new Uint8Array(k,4,l)));let q=4+l;const P=H.map(([n,z])=>{const v=k.slice(q,q+z);q+=z;return[n,n==='katalog'?JSON.parse(new TextDecoder().decode(v)):v]});
-   await leg([...P,['schluessel',s],['stand',{v:I.v,i:i+1}]])}
-  await start()
- }catch(e){$('st').textContent=e?.name==='QuotaExceededError'?'Zu wenig freier Speicher auf dem Gerät.':e?.message||String(e);$('lad').hidden=false}
+   await leg([...P,['schluessel',s],['stand',{v:I.v,i:i+1,n:I.g.length}]]);fertig+=I.g[i];if(!C&&P.some(x=>x[0]==='katalog'))await zeigen()}
+  lz('');await zeigen(true)
+ }catch(e){lz('');const m=e?.name==='QuotaExceededError'?'Zu wenig freier Speicher auf dem Gerät.':e?.message||String(e);if(C)lz('Laden unterbrochen: '+m+' Beim nächsten Öffnen geht es weiter.');else{$('st').textContent=m;$('lad').hidden=false}}
  finally{pr.hidden=true;laeuft=false;wach?.release?.().catch(()=>{})}}
-async function netz(u){for(let v=0;;v++){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return r;throw 0}catch{if(v>3)throw Error('Verbindung unterbrochen. Beim nächsten Versuch geht es an dieser Stelle weiter.');await new Promise(o=>setTimeout(o,800*2**v))}}}
+addEventListener('online',()=>wecker?.());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wecker?.()});
 $('lad').onclick=laden;
 $('lk').addEventListener('input',()=>{if(/#[\w-]{43}$/.test($('lk').value.trim())){$('ein').hidden=true;laden()}});
 $('kop').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('kop').textContent='Kopiert'}catch{$('kop').textContent='Bitte die Adresse oben kopieren'}};
@@ -70,11 +78,15 @@ $('q').addEventListener('input',()=>{if(!$('q').value)$('fo').requestSubmit()});
 
 async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C;$('leer').hidden=da;$('fo').hidden=$('li').hidden=!da;
  if(!da){const app=navigator.standalone||matchMedia('(display-mode:standalone)').matches,ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  $('ios').hidden=$('lad').hidden=app||!ios;if(!app&&ios)$('lad').hidden=true;$('st').textContent='';if(app||!ios)laden();return}
+  $('ios').hidden=app||!ios;$('lad').hidden=!app&&ios;$('st').textContent='';if(app||!ios)laden();return}
+ await zeigen();if(st&&st.i<st.n)laden()}
+// Baut die Oberfläche auf. nurStatus: nach dem Laden nur die Statuszeile, damit eine offene Suche stehen bleibt.
+async function zeigen(nurStatus){const st=await hol('stand'),voll=st&&st.i>=st.n;if(nurStatus){if(!$('tr').childElementCount&&!cur)$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';return}
+ C=await hol('katalog');$('leer').hidden=true;$('fo').hidden=$('li').hidden=false;
  $('wo').replaceChildren(new Option('In allen Unterlagen','alle'),new Option('Nur OM-A, FCOM, FCTM, QRH, AFM, SEP','kern'),...C.b.map(c=>new Option('Nur '+c.t,c.k)));
  const h=document.createElement('h2');h.textContent='Alle Unterlagen';$('tr').replaceChildren();$('bu').hidden=false;$('bu').replaceChildren(h,...C.b.map(c=>row(c.t,(c.s?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>seite(c.k,1))));
  au.forEach(u=>URL.revokeObjectURL(u));au=[];$('au').replaceChildren();
- for(const a of C.a){const d=document.createElement('div'),b=document.createElement('button');b.type='button';b.className='r';b.textContent='▶ '+a.t;b.onclick=async()=>{const m=await hol('a/'+a.f);if(!m)return;const u=URL.createObjectURL(new Blob([m],{type:'audio/mpeg'}));au.push(u);const p=document.createElement('audio');p.controls=true;p.src=u;p.setAttribute('aria-label',a.t);const t=document.createElement('div');t.textContent=a.t;d.replaceChildren(t,p);p.play().catch(()=>{})};d.append(b);$('au').append(d)}
- $('fuss').textContent='Stand der Kopie: '+C.stand+'. Verbindlich sind die aktuell gültigen Handbücher. Seitenzahlen sind PDF-Seiten.';$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.'}
+ for(const a of C.a){const d=document.createElement('div'),b=document.createElement('button');b.type='button';b.className='r';b.textContent='▶ '+a.t;b.onclick=async()=>{const m=[];for(let i=0;i<a.p;i++)m.push(await hol('a/'+a.f+'.'+i));if(m.some(x=>!x)){b.textContent=a.t+' (lädt noch)';setTimeout(()=>b.textContent='▶ '+a.t,2500);return}const u=URL.createObjectURL(new Blob(m,{type:'audio/mpeg'}));au.push(u);const p=document.createElement('audio');p.controls=true;p.src=u;p.setAttribute('aria-label',a.t);const t=document.createElement('div');t.textContent=a.t;d.replaceChildren(t,p);p.play().catch(()=>{})};d.append(b);$('au').append(d)}
+ $('fuss').textContent='Stand der Kopie: '+C.stand+'. Verbindlich sind die aktuell gültigen Handbücher. Seitenzahlen sind PDF-Seiten.';$('st').textContent=C.b.length+(voll?' Unterlagen, offline verfügbar.':' Unterlagen durchsuchbar.')}
 (async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
  if('serviceWorker'in navigator){const alt=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(alt&&!C&&!laeuft)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

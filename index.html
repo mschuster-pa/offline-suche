@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Handbuch-Suche</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Handbücher">
+<meta name="theme-color" content="#ffc400">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171a);--ink:light-dark(#14181c,#eef1f3);--mute:light-dark(#59636d,#a3adb6);--line:light-dark(#d9dee2,#30363c);--soft:light-dark(#f3f5f6,#1e2327);--sun:#ffc400}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit;min-height:46px;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:0 14px}
+:focus-visible{outline:3px solid #2673c9;outline-offset:2px}
+.w{max-width:1000px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+header{background:var(--sun);color:#14181c;padding:calc(14px + env(safe-area-inset-top)) 0 14px}
+h1{font-size:26px;line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+form input,form select{background:#fff;color:#14181c;border:2px solid #14181c;padding:0 12px;width:100%}
+form select{grid-column:1/-1}form button{background:#14181c;color:#fff;border-color:#14181c;font-weight:600}
+main{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+#st{margin:14px 0;color:var(--mute)}
+.r{display:block;width:100%;text-align:start;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}
+.r b{display:block}.r span{color:var(--mute);font-size:15px;overflow-wrap:anywhere}mark{background:var(--sun);color:#14181c}
+h2{font-size:21px;margin:26px 0 4px}
+summary{font-weight:700;font-size:19px;padding:14px 0 6px;cursor:pointer}details>button:not(.r){margin:12px 0}
+.nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line);z-index:2}
+.nav b{flex:1 1 100%}.nav input{width:84px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;background:var(--soft);padding:14px;border-radius:8px}
+#bi{overflow:auto;-webkit-overflow-scrolling:touch}#bi img{width:100%;height:auto;background:#fff;margin-top:12px;border:1px solid var(--line);display:block}
+#bi.gross img{width:220%;max-width:none}
+small{display:block;color:var(--mute);font-size:14px}.qv{padding-left:26px}.qv li{margin:14px 0}.qv div{color:var(--mute);font-size:15px}.sz button{min-width:44px;min-height:40px;padding:0 8px;margin:3px;color:var(--ink)}audio{width:100%;margin:4px 0 14px}
+.start{padding:26px 0;max-width:620px}.start li{margin:10px 0}.big{background:var(--sun);color:#14181c;border-color:var(--sun);font-weight:700;padding:0 22px}
+progress{width:100%;height:14px;accent-color:#e0a800}footer{color:var(--mute);font-size:14px;margin-top:30px}
+</style></head><body>
+<header id="kopf"><div class="w"><h1>Handbuch-Suche</h1>
+<form id="fo" hidden><input id="q" type="search" placeholder="Suchbegriff, z. B. MCP1" aria-label="Suchbegriff" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="search"><button>Suchen</button><select id="wo" aria-label="Wo suchen"></select></form></div></header>
+<main class="w"><p id="st" role="status"></p>
+<section id="leer" class="start" hidden><div id="ios" hidden><h2>Noch ein Schritt</h2><p>Tippe in Safari auf <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>. Öffne die App danach über das neue Symbol, dann lädt sie alles von selbst.</p></div>
+<p><button id="lad" class="big" type="button">Handbücher laden</button></p></section>
+<progress id="pr" max="1" value="0" hidden aria-label="Fortschritt"></progress>
+<section id="v" hidden><div class="nav"><b id="vt"></b><button id="zu" type="button">Zurück</button><button id="vor" type="button" aria-label="Vorige Seite">‹</button><input id="sn" type="number" inputmode="numeric" aria-label="Seite"><button id="nach" type="button" aria-label="Nächste Seite">›</button><button id="gr" type="button">Groß</button></div><div id="bi"></div><details id="td"><summary>Text der Seite</summary><pre id="tx"></pre></details></section>
+<section id="li" hidden><div id="tr"></div><div id="bu"></div><h2>Anhören</h2><div id="au"></div>
+<footer><p id="fuss"></p></footer></section></main>
+<script src="app.js"></script></body></html>

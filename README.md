@@ -1,3 +1,3 @@
 # Handbücher BOX
 
-Inhalte unter p/ sind verschlüsselt.
+Inhalte unter q/ sind verschlüsselt.

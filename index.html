@@ -29,7 +29,7 @@ summary{font-weight:700;font-size:19px;padding:14px 0 6px;cursor:pointer}details
 .nav b{flex:1 1 100%}.nav input{width:84px;border:1px solid var(--line);background:var(--bg);padding:0 8px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-serif;background:var(--soft);padding:14px;border-radius:8px}
 #bi{overflow:auto;-webkit-overflow-scrolling:touch}#bi img{width:100%;height:auto;background:#fff;margin-top:12px;border:1px solid var(--line);display:block}
-#bi.gross img{width:220%;max-width:none}
+#bi canvas{display:block;margin-top:12px;background:#fff;max-width:none}#bi img{max-width:none}button:disabled{opacity:.4}
 small{display:block;color:var(--mute);font-size:14px}.qv{padding-left:26px}.qv li{margin:14px 0}.qv div{color:var(--mute);font-size:15px}.sz button{min-width:44px;min-height:40px;padding:0 8px;margin:3px;color:var(--ink)}audio{width:100%;margin:4px 0 14px}
 .start{padding:26px 0;max-width:620px}.start li{margin:10px 0}.big{background:var(--sun);color:#14181c;border-color:var(--sun);font-weight:700;padding:0 22px}
 progress{width:100%;height:14px;accent-color:#e0a800}footer{color:var(--mute);font-size:14px;margin-top:30px}
@@ -40,7 +40,7 @@ progress{width:100%;height:14px;accent-color:#e0a800}footer{color:var(--mute);fo
 <section id="leer" class="start" hidden><div id="ios" hidden><h2>Noch ein Schritt</h2><p>Tippe in Safari auf <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>. Öffne die App danach über das neue Symbol, dann lädt sie alles von selbst.</p><p><button id="kop" type="button">Persönlichen Link kopieren</button></p></div>
 <div id="ein" hidden><p>Füge hier deinen persönlichen Link ein:</p><p><input id="lk" type="text" aria-label="Persönlicher Link" autocomplete="off" autocapitalize="off" autocorrect="off" style="width:100%;border:2px solid var(--ink);padding:0 12px;background:var(--bg)"></p></div>
 <p><button id="lad" class="big" type="button">Handbücher laden</button></p></section>
-<section id="v" hidden><div class="nav"><b id="vt"></b><button id="zu" type="button">Zurück</button><button id="vor" type="button" aria-label="Vorige Seite">‹</button><input id="sn" type="number" inputmode="numeric" aria-label="Seite"><button id="nach" type="button" aria-label="Nächste Seite">›</button><button id="gr" type="button">Groß</button></div><div id="bi"></div><details id="td"><summary>Text der Seite</summary><pre id="tx"></pre></details></section>
+<section id="v" hidden><div class="nav"><b id="vt"></b><button id="zu" type="button">Zurück</button><button id="vor" type="button" aria-label="Vorige Seite">‹</button><input id="sn" type="number" inputmode="numeric" aria-label="Seite"><button id="nach" type="button" aria-label="Nächste Seite">›</button><button id="kl" type="button" aria-label="Verkleinern" disabled>−</button><button id="gr" type="button" aria-label="Vergrößern">+</button></div><div id="bi"></div><details id="td"><summary>Text der Seite</summary><pre id="tx"></pre></details></section>
 <section id="li" hidden><div id="tr"></div><div id="bu"></div><h2>Anhören</h2><div id="au"></div>
 <footer><p id="fuss"></p></footer></section></main>
 <script src="app.js"></script></body></html>

@@ -1,11 +1,14 @@
 'use strict';
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
-// Schlüssel dort: katalog, t/<k>.txt.gz, b/<k>-<seite>.webp, a/<name>.mp3
+// Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
+// b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
+const DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
 const hol=k=>new Promise((o,x)=>{const r=db.transaction('d').objectStore('d').get(k);r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
 const leg=paare=>new Promise((o,x)=>{const t=db.transaction('d','readwrite'),s=t.objectStore('d');for(const[k,v]of paare)s.put(v,k);t.oncomplete=()=>o();t.onerror=t.onabort=()=>x(t.error||Error('Speicher voll'))});
+const weg=(a,b)=>new Promise(o=>{const t=db.transaction('d','readwrite');t.objectStore('d').delete(IDBKeyRange.bound(a,b));t.oncomplete=t.onerror=()=>o()});
 const loesch=()=>new Promise((o,x)=>{const t=db.transaction('d','readwrite');t.objectStore('d').clear();t.oncomplete=()=>o();t.onerror=()=>x(t.error)});
 async function text(k){if(T[k])return T[k];const b=await hol('t/'+k+'.txt.gz');if(!b)throw Error(k);
  const s=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();return T[k]=s.split(/^=== .* · PDF-Seite \d+ ===\n/m).slice(1)}
@@ -20,33 +23,53 @@ async function paket(u,melde){for(let v=0;;v++){const ac=new AbortController;let
  try{uhr();const r=await fetch(u,{cache:'no-store',signal:ac.signal});if(r.status===404)throw Error('weg');if(!r.ok)throw Error('netz');const L=[];let n=0;
   if(r.body?.getReader){const l=r.body.getReader();for(;;){const{done,value}=await l.read();if(done)break;uhr();L.push(value);n+=value.length;melde(n)}}else{const x=new Uint8Array(await r.arrayBuffer());L.push(x);n=x.length}
   const z=new Uint8Array(n);let o=0;for(const x of L){z.set(x,o);o+=x.length}clearTimeout(t);return z
- }catch(e){clearTimeout(t);if(e?.message==='weg')throw Error('Die Daten sind nicht mehr online. Bitte bei Claude melden.');melde(0);const s=Math.min(30,2*2**Math.min(v,4));lz((navigator.onLine===false?'Keine Internetverbindung.':'Verbindung abgerissen.')+' Neuer Versuch in '+s+' Sekunden, es geht an derselben Stelle weiter.');await warte(s*1000)}}}
+ }catch(e){clearTimeout(t);if(e?.message==='weg')throw Error('Die Daten sind nicht mehr online. Bitte bei Claude melden.');melde(0);if(C&&(navigator.onLine===false||v>=6))throw Error('offline');const s=Math.min(30,2*2**Math.min(v,4));lz((navigator.onLine===false?'Keine Internetverbindung.':'Verbindung abgerissen.')+' Neuer Versuch in '+s+' Sekunden, es geht an derselben Stelle weiter.');await warte(s*1000)}}}
 async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hidden=true;let wach,k;
  try{let s=/#([\w-]{43})$/.exec($('lk').value.trim())?.[1]||await hol('schluessel')||/#([\w-]{43})$/.exec(location.hash)?.[1];if(!s){$('ein').hidden=false;throw Error('Der persönliche Link fehlt noch.')}
   const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);$('ein').hidden=true;pr.hidden=false;if(!C)$('st').textContent='';lz('Verbindung wird aufgebaut …');
   try{navigator.storage?.persist?.().catch?.(()=>{})}catch{}try{navigator.wakeLock?.request('screen').then(w=>{wach=w;if(!laeuft)w.release()}).catch(()=>{})}catch{}
-  const I=JSON.parse(new TextDecoder().decode(await paket('p/index.json?'+Date.now(),()=>{}))),ges=I.g.reduce((a,x)=>a+x,0);let st=await hol('stand');if(st?.v!==I.v){await loesch();for(const x in T){delete T[x];delete KS[x]}C=null;st={v:I.v,i:0}}
-  let fertig=I.g.slice(0,st.i).reduce((a,x)=>a+x,0);const t0=Date.now(),ab=fertig,zeig=n=>{const da=fertig+n,sek=(Date.now()-t0)/1000,v=(da-ab)/sek,rest=v>0?(ges-da)/v/60:0;pr.value=da/ges;lz((C?'Du kannst schon suchen. Originalseiten und Audio laden noch: ':'Handbücher werden geladen: ')+mb(da)+' von '+mb(ges)+' MB'+(sek>8&&rest?', noch etwa '+(rest<1.5?'1 Minute':Math.round(rest)+' Minuten'):'')+'. App bitte offen lassen.')};
-  for(let i=st.i;i<I.g.length;i++){zeig(0);const r=await paket('p/'+i+'.bin?'+I.v,zeig);try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{if(r.length!==I.g[i]){i--;continue}await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
-   const l=new DataView(k).getUint32(0),H=JSON.parse(new TextDecoder().decode(new Uint8Array(k,4,l)));let q=4+l;const P=H.map(([n,z])=>{const v=k.slice(q,q+z);q+=z;return[n,n==='katalog'?JSON.parse(new TextDecoder().decode(v)):v]});
-   await leg([...P,['schluessel',s],['stand',{v:I.v,i:i+1,n:I.g.length}]]);fertig+=I.g[i];if(!C&&P.some(x=>x[0]==='katalog'))await zeigen()}
-  lz('');await zeigen(true)
- }catch(e){lz('');const m=e?.name==='QuotaExceededError'?'Zu wenig freier Speicher auf dem Gerät.':e?.message||String(e);if(C)lz('Laden unterbrochen: '+m+' Beim nächsten Öffnen geht es weiter.');else{$('st').textContent=m;$('lad').hidden=false}}
+  const I=JSON.parse(new TextDecoder().decode(await paket('q/index.json?'+Date.now(),()=>{})));let st=await hol('stand');
+  // Neue Datenfassung: Texte (und fertig geladenes Audio) bleiben, nur Neues wird geholt. Alte Seitenbilder bleiben, bis das scharfe PDF da ist.
+  if(st?.v!==I.v){if(C){st={v:I.v,i:0,n:I.p.length,aus:'t'+(st?.i>=st?.n?'a':'')};await leg([['stand',st]])}else{await loesch();for(const x in T){delete T[x];delete KS[x]}st={v:I.v,i:0,aus:''}}}
+  const aus=x=>(st.aus||'').includes(x[1]),ges=I.p.reduce((a,x)=>a+(aus(x)?0:x[0]),0);
+  let fertig=I.p.slice(0,st.i).reduce((a,x)=>a+(aus(x)?0:x[0]),0);const t0=Date.now(),ab=fertig,zeig=n=>{const da=fertig+n,sek=(Date.now()-t0)/1000,v=(da-ab)/sek,rest=v>0?(ges-da)/v/60:0;pr.value=da/ges;lz((C?'Du kannst schon suchen. Scharfe Originalseiten laden noch: ':'Handbücher werden geladen: ')+mb(da)+' von '+mb(ges)+' MB'+(sek>8&&rest?', noch etwa '+(rest<1.5?'1 Minute':Math.round(rest)+' Minuten'):'')+'. App bitte offen lassen.')};
+  for(let i=st.i;i<I.p.length;i++){if(aus(I.p[i]))continue;zeig(0);const r=await paket('q/'+i+'.bin?'+I.v,zeig);try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{if(r.length!==I.p[i][0]){i--;continue}if(C)throw Error('Der gespeicherte Link passt nicht mehr.');await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
+   const l=new DataView(k).getUint32(0),H=JSON.parse(new TextDecoder().decode(new Uint8Array(k,4,l)));let q=4+l;const P=H.map(([n,z])=>{const v=k.slice(q,q+z);q+=z;return[n,n==='katalog'||n.startsWith('dok/')?JSON.parse(new TextDecoder().decode(v)):v]});
+   await leg([...P,['schluessel',s],['stand',{v:I.v,i:i+1,n:I.p.length,aus:st.aus}]]);fertig+=I.p[i][0];for(const[n]of P)if(n.startsWith('dok/')){delete D[n.slice(4)];await weg('b/'+n.slice(4)+'-','b/'+n.slice(4)+'-~')}if(!C&&P.some(x=>x[0]==='katalog'))await zeigen()}
+  await leg([['stand',{v:I.v,i:I.p.length,n:I.p.length}]]);lz('');await zeigen(true)
+ }catch(e){lz('');const m=e?.name==='QuotaExceededError'?'Zu wenig freier Speicher auf dem Gerät.':e?.message||String(e);if(C)lz(m==='offline'?'':'Laden unterbrochen: '+m+' Beim nächsten Öffnen geht es weiter.');else{$('st').textContent=m;$('lad').hidden=false}}
  finally{pr.hidden=true;laeuft=false;wach?.release?.().catch(()=>{})}}
-addEventListener('online',()=>wecker?.());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wecker?.()});
+addEventListener('online',()=>{wecker?.();if(C&&!laeuft)weiter()});
+const weiter=async()=>{const st=await hol('stand');if(st&&(st.v!==DV||st.i<st.n))laden()};document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){wecker?.();if(C&&!laeuft)weiter()}});
 $('lad').onclick=laden;
 $('lk').addEventListener('input',()=>{if(/#[\w-]{43}$/.test($('lk').value.trim())){$('ein').hidden=true;laden()}});
 $('kop').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('kop').textContent='Kopiert'}catch{$('kop').textContent='Bitte die Adresse oben kopieren'}};
 
 function row(t,s,go){const b=document.createElement('button');b.type='button';b.className='r';const h=document.createElement('b');h.textContent=t;const p=document.createElement('span');p.textContent=s;b.append(h,p);b.onclick=go;return b}
-async function seite(k,n){const c=C.b.find(x=>x.k===k);n=Math.max(1,Math.min(c.n,n||1));if(!cur)y=scrollY;cur=[k,n];$('li').hidden=true;$('kopf').hidden=true;$('st').hidden=true;$('v').hidden=false;
- $('vt').textContent=c.t+', Seite '+n+' von '+c.n;$('sn').value=n;$('tx').textContent='';urls.forEach(u=>URL.revokeObjectURL(u));urls=[];$('bi').replaceChildren();scrollTo(0,0);
- const da=()=>cur&&cur[0]===k&&cur[1]===n;
- try{const b=await hol('b/'+k+'-'+n+'.webp');if(!da())return;if(b){const u=URL.createObjectURL(new Blob([b],{type:'image/webp'}));urls.push(u);const m=new Image;m.alt='Originalseite '+n;m.src=u;$('bi').append(m)}$('td').open=!b;
-  const P=await text(k);if(da())$('tx').textContent=P[n-1]?.trim()||'Kein Text auf dieser Seite.'}catch{if(da())$('tx').textContent='Seite konnte nicht geladen werden.'}}
-$('zu').onclick=()=>{cur=null;$('v').hidden=true;$('kopf').hidden=$('st').hidden=$('li').hidden=false;scrollTo(0,y)};
+// Originalseite scharf zeichnen: pdf.js liest nur die nötigen Stücke aus der IndexedDB und rechnet die Schrift in Bildschirmauflösung.
+const D={};let pj=null,zeichnet=null,lfd=0;
+async function dok(k){const m=await hol('dok/'+k);if(!m)return null;return D[k]??=(async()=>{pj??=await import('./pdf/pdf.min.mjs');pj.GlobalWorkerOptions.workerSrc=new URL('pdf/pdf.worker.min.mjs',location.href).href;
+  class Q extends pj.PDFDataRangeTransport{async requestDataRange(a,e){const z=new Uint8Array(e-a);for(let i=Math.floor(a/STK);i*STK<e;i++){const v=new Uint8Array(await hol('d/'+k+'.'+i)),o=i*STK,x=Math.max(a,o),y=Math.min(e,o+v.length);z.set(v.subarray(x-o,y-o),x-a)}this.onDataRange(a,z)}}
+  for(const x of Object.keys(D))if(x!==k){D[x]?.then?.(d=>d.destroy()).catch(()=>{});delete D[x]}
+  return pj.getDocument({range:new Q(m.n,null),disableAutoFetch:true,disableStream:true,rangeChunkSize:262144,standardFontDataUrl:new URL('pdf/fonts/',location.href).href,isEvalSupported:false}).promise})().catch(e=>{delete D[k];throw e})}
+async function zeichne(k,n,da){const d=await dok(k);if(!d||!da())return false;const p=await d.getPage(n);if(!da())return false;const g=p.getViewport({scale:1}),b=($('bi').clientWidth||innerWidth-32)*zoom;
+ // 1,4-fache Reserve, damit es auch beim Aufziehen mit zwei Fingern scharf bleibt; iPad und iPhone erlauben höchstens rund 16 Mio. Bildpunkte.
+ let s=b/g.width*Math.min(3,devicePixelRatio||1)*(zoom>1?1:1.4);s=Math.min(s,Math.sqrt(15.5e6/(g.width*g.height)));const v=p.getViewport({scale:s}),c=document.createElement('canvas');c.width=Math.floor(v.width);c.height=Math.floor(v.height);c.style.width=b+'px';c.setAttribute('role','img');c.setAttribute('aria-label','Originalseite '+n);
+ zeichnet?.cancel();const x=c.getContext('2d',{alpha:false});zeichnet=p.render({canvasContext:x,viewport:v});try{await zeichnet.promise}catch(e){if(e?.name==='RenderingCancelledException')return true;throw e}
+ let hit=null;if(suchwort){const t=await p.getTextContent();x.save();x.globalCompositeOperation='multiply';x.fillStyle='#ffe05c';for(const i of t.items){const l=(i.str||'').toLowerCase();for(let j=l.indexOf(suchwort);j>=0;j=l.indexOf(suchwort,j+suchwort.length)){const f=i.width/l.length,m=pj.Util.transform(v.transform,i.transform),w=Math.atan2(m[1],m[0]),h=Math.hypot(m[2],m[3]);x.save();x.translate(m[4],m[5]);x.rotate(w);x.fillRect(j*f*s-2,-h*.95,suchwort.length*f*s+4,h*1.25);x.restore();hit??=[(m[4]+j*f*s)/c.width,m[5]/c.height]}}x.restore()}
+ if(!da())return true;$('bi').querySelectorAll('canvas').forEach(o=>{o.width=o.height=0});$('bi').replaceChildren(c);if(hit&&zoom>1){$('bi').scrollLeft=hit[0]*b-$('bi').clientWidth/2;scrollTo(0,Math.max(0,c.getBoundingClientRect().top+scrollY+hit[1]*c.clientHeight-innerHeight/2))}return true}
+async function seite(k,n,bleib){const c=C.b.find(x=>x.k===k);n=Math.max(1,Math.min(c.n,n||1));if(!cur)y=scrollY;cur=[k,n];const nr=++lfd;$('li').hidden=true;$('kopf').hidden=true;$('st').hidden=true;$('v').hidden=false;
+ $('vt').textContent=c.t+', Seite '+n+' von '+c.n;$('sn').value=n;urls.forEach(u=>URL.revokeObjectURL(u));urls=[];if(!bleib){$('tx').textContent='';$('bi').replaceChildren();scrollTo(0,0)}
+ const da=()=>nr===lfd&&!!cur;let ok=false;
+ try{ok=await zeichne(k,n,da)}catch(e){console.warn(e)}
+ if(!da())return;
+ try{if(!ok){const b=await hol('b/'+k+'-'+n+'.webp');if(!da())return;if(b){ok=true;const u=URL.createObjectURL(new Blob([b],{type:'image/webp'}));urls.push(u);const m=new Image;m.alt='Originalseite '+n;m.style.width=zoom*100+'%';m.src=u;$('bi').replaceChildren(m)}}
+  if(!bleib)$('td').open=!ok;const P=await text(k);if(da())$('tx').textContent=P[n-1]?.trim()||'Kein Text auf dieser Seite.'}catch{if(da())$('tx').textContent='Seite konnte nicht geladen werden.'}}
+$('zu').onclick=()=>{cur=null;zeichnet?.cancel();$('v').hidden=true;$('kopf').hidden=$('st').hidden=$('li').hidden=false;scrollTo(0,y)};
 $('vor').onclick=()=>seite(cur[0],cur[1]-1);$('nach').onclick=()=>seite(cur[0],cur[1]+1);$('sn').onchange=e=>seite(cur[0],+e.target.value);
-$('gr').onclick=()=>{$('gr').textContent=$('bi').classList.toggle('gross')?'Klein':'Groß'};
+const stufe=z=>{zoom=z;$('kl').disabled=zoom<=1;$('gr').disabled=zoom>=3;if(cur)seite(cur[0],cur[1],true)};
+$('gr').onclick=()=>stufe(Math.min(3,zoom+.5));$('kl').onclick=()=>stufe(Math.max(1,zoom-.5));
+let dreh;addEventListener('resize',()=>{clearTimeout(dreh);const b=innerWidth;dreh=setTimeout(()=>{if(cur&&b!==breite){breite=b;seite(cur[0],cur[1],true)}breite=b},250)});let breite=innerWidth;
 
 // Abschnitt einer Fundstelle: letzte Kapitelüberschrift davor, auch von vorigen Seiten.
 const KAP=/^((?:[A-Z]{1,3}\.)?\d{1,2}(?:\.\d{1,3}){1,5})\s+([A-ZÄÖÜ][^\n]{2,90})$/,INH=/(\s{2,}|\.{3,}|\s)[A-Z]{0,4}-?\d{1,3}(-\d{1,4})?$/,KS={};
@@ -58,7 +81,7 @@ function gruppe(c,H,q,offen){const d=document.createElement('details');d.id='g-'
  const mehr=document.createElement('button');mehr.type='button';const zeig=()=>{for(const h of H.slice(z,z+60))mehr.before(karte(c,h,q));z+=60;if(z>=H.length)mehr.remove();else mehr.textContent='Weitere '+(H.length-z)+' Stellen zeigen'};
  d.append(mehr);mehr.onclick=zeig;let da=false;const los=()=>{if(d.open&&!da){da=true;zeig()}};d.addEventListener('toggle',los);los();return d}
 const ueber=t=>{const h=document.createElement('h2');h.textContent=t;return h};
-$('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase(),w=$('wo').value,g=++lauf;$('tr').replaceChildren();if(!q){$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';$('bu').hidden=false;return}
+$('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase(),w=$('wo').value,g=++lauf;suchwort=q;$('tr').replaceChildren();if(!q){$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';$('bu').hidden=false;return}
  $('q').blur();$('bu').hidden=true;const ks=w==='kern'?KERN:w==='alle'?C.b.map(c=>c.k).filter(k=>k!=='ear').concat('ear'):[w],E=[],re=new RegExp('(^|[^a-z0-9äöüß])'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9äöüß])');let z=0,x=0;
  for(const k of ks){const c=C.b.find(v=>v.k===k);if(!c)continue;$('st').textContent=(z?z+' Stellen bisher. ':'')+'Suche in '+c.t+' …';let P;try{P=await text(k)}catch{x++;continue}if(g!==lauf)return;const K=kapitel(k,P),H=[];
   P.forEach((p,n)=>{const l=p.toLowerCase();let s,sl,vor=-1,j=0;const roh=q.includes(' ')?null:q;if(roh&&!l.includes(roh))return;s=p.replace(/\s+/g,' ').trim();sl=s.toLowerCase();let r=-1;const rx=roh?null:new RegExp(q.split(' ').map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+'),'g');for(let i=sl.indexOf(q);i>=0;i=sl.indexOf(q,i+q.length)){r=roh?l.indexOf(roh,r+1):(rx.exec(l)?.index??-1);let kap=K[n].v;if(r>=0)for(const[o,t]of K[n].L)if(o<=r)kap=t;if(r<0&&K[n].L[0])kap=K[n].L[0][1];
@@ -79,7 +102,7 @@ $('q').addEventListener('input',()=>{if(!$('q').value)$('fo').requestSubmit()});
 async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C;$('leer').hidden=da;$('fo').hidden=$('li').hidden=!da;
  if(!da){const app=navigator.standalone||matchMedia('(display-mode:standalone)').matches,ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   $('ios').hidden=app||!ios;$('lad').hidden=!app&&ios;$('st').textContent='';if(app||!ios)laden();return}
- await zeigen();if(st&&st.i<st.n)laden()}
+ await zeigen();weiter()}
 // Baut die Oberfläche auf. nurStatus: nach dem Laden nur die Statuszeile, damit eine offene Suche stehen bleibt.
 async function zeigen(nurStatus){const st=await hol('stand'),voll=st&&st.i>=st.n;if(nurStatus){if(!$('tr').childElementCount&&!cur)$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';return}
  C=await hol('katalog');$('leer').hidden=true;$('fo').hidden=$('li').hidden=false;

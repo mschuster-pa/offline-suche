@@ -32,11 +32,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.5 system-ui,sans-ser
 #bi canvas{display:block;margin-top:12px;background:#fff;max-width:none}#bi img{max-width:none}button:disabled{opacity:.4}
 small{display:block;color:var(--mute);font-size:14px}.qv{padding-left:26px}.qv li{margin:14px 0}.qv div{color:var(--mute);font-size:15px}.sz button{min-width:44px;min-height:40px;padding:0 8px;margin:3px;color:var(--ink)}audio{width:100%;margin:4px 0 14px}
 .start{padding:26px 0;max-width:620px}.start li{margin:10px 0}.big{background:var(--sun);color:#14181c;border-color:var(--sun);font-weight:700;padding:0 22px}
-progress{width:100%;height:14px;accent-color:#e0a800}footer{color:var(--mute);font-size:14px;margin-top:30px}
+progress{width:100%;height:14px;accent-color:#e0a800}#pz{border:1px solid var(--line);border-radius:10px;padding:0 14px;margin:14px 0}#pz summary{display:flex;align-items:center;gap:10px;font-size:16px;padding:11px 0;list-style:none}#pz summary::-webkit-details-marker{display:none}#pi{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#7b858e;color:#fff}#pz.gut #pi{background:#18803a}#pz.warn #pi{background:#b3261e}#pd{margin:0;padding-left:20px;color:var(--mute);font-size:15px}footer{color:var(--mute);font-size:14px;margin-top:30px}
 </style></head><body>
 <header id="kopf"><div class="w"><h1>Handbücher BOX</h1>
 <form id="fo" hidden><input id="q" type="search" placeholder="Suchbegriff, z. B. MCP1" aria-label="Suchbegriff" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="search"><button>Suchen</button><select id="wo" aria-label="Wo suchen"></select></form></div></header>
 <main class="w"><p id="lz" role="status" hidden></p><progress id="pr" max="1" value="0" hidden aria-label="Fortschritt"></progress><p id="st" role="status"></p>
+<details id="pz" hidden><summary><span id="pi" aria-hidden="true"></span><span id="pt" role="status"></span></summary><ul id="pd"></ul><button id="pn" type="button">Jetzt neu prüfen</button></details>
 <section id="leer" class="start" hidden><div id="ios" hidden><h2>Noch ein Schritt</h2><p>Tippe in Safari auf <b>Teilen</b> und dann auf <b>Zum Home-Bildschirm</b>. Öffne die App danach über das neue Symbol, dann lädt sie alles von selbst.</p><p><button id="kop" type="button">Persönlichen Link kopieren</button></p></div>
 <div id="ein" hidden><p>Füge hier deinen persönlichen Link ein:</p><p><input id="lk" type="text" aria-label="Persönlicher Link" autocomplete="off" autocapitalize="off" autocorrect="off" style="width:100%;border:2px solid var(--ink);padding:0 12px;background:var(--bg)"></p></div>
 <p><button id="lad" class="big" type="button">Handbücher laden</button></p></section>

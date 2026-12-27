@@ -14,14 +14,14 @@ async function text(k){if(T[k])return T[k];const b=await hol('t/'+k+'.txt.gz');i
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let laeuft=false;
 async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hidden=true;pr.hidden=false;let wach;
- try{let s=/#([\w-]{43})$/.exec(location.hash)?.[1]||/#([\w-]{43})$/.exec($('lk').value.trim())?.[1]||await hol('schluessel');if(!s){$('ein').hidden=false;throw Error('Der persönliche Link fehlt noch.')}
-  const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);await leg([['schluessel',s]]);
+ try{let s=/#([\w-]{43})$/.exec($('lk').value.trim())?.[1]||await hol('schluessel')||/#([\w-]{43})$/.exec(location.hash)?.[1];if(!s){$('ein').hidden=false;throw Error('Der persönliche Link fehlt noch.')}
+  const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);
   try{await navigator.storage?.persist?.()}catch{}try{wach=await navigator.wakeLock?.request('screen')}catch{}
-  const I=await(await netz('daten/index.json')).json();let st=await hol('stand');if(st?.v!==I.v){await loesch();await leg([['schluessel',s]]);for(const k in T){delete T[k];delete KS[k]}C=null;st={v:I.v,i:0}}
+  const I=await(await netz('daten/index.json')).json();let st=await hol('stand');if(st?.v!==I.v){await loesch();for(const k in T){delete T[k];delete KS[k]}C=null;st={v:I.v,i:0}}
   for(let i=st.i;i<I.n;i++){pr.value=i/I.n;$('st').textContent='Handbücher werden geladen: '+Math.round(i/I.n*100)+' % von '+Math.round(I.mb)+' MB. Lass die App bitte offen.';
-   const r=new Uint8Array(await(await netz('daten/'+i+'.bin?'+I.v)).arrayBuffer());let k;try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{throw Error('Der Link passt nicht zu den Daten.')}
+   const r=new Uint8Array(await(await netz('daten/'+i+'.bin?'+I.v)).arrayBuffer());let k;try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
    const l=new DataView(k).getUint32(0),H=JSON.parse(new TextDecoder().decode(new Uint8Array(k,4,l)));let q=4+l;const P=H.map(([n,z])=>{const v=k.slice(q,q+z);q+=z;return[n,n==='katalog'?JSON.parse(new TextDecoder().decode(v)):v]});
-   await leg([...P,['stand',{v:I.v,i:i+1}]])}
+   await leg([...P,['schluessel',s],['stand',{v:I.v,i:i+1}]])}
   await start()
  }catch(e){$('st').textContent=e?.name==='QuotaExceededError'?'Zu wenig freier Speicher auf dem Gerät.':e?.message||String(e);$('lad').hidden=false}
  finally{pr.hidden=true;laeuft=false;wach?.release?.().catch(()=>{})}}
@@ -77,4 +77,4 @@ async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C
  for(const a of C.a){const d=document.createElement('div'),b=document.createElement('button');b.type='button';b.className='r';b.textContent='▶ '+a.t;b.onclick=async()=>{const m=await hol('a/'+a.f);if(!m)return;const u=URL.createObjectURL(new Blob([m],{type:'audio/mpeg'}));au.push(u);const p=document.createElement('audio');p.controls=true;p.src=u;p.setAttribute('aria-label',a.t);const t=document.createElement('div');t.textContent=a.t;d.replaceChildren(t,p);p.play().catch(()=>{})};d.append(b);$('au').append(d)}
  $('fuss').textContent='Stand der Kopie: '+C.stand+'. Verbindlich sind die aktuell gültigen Handbücher. Seitenzahlen sind PDF-Seiten.';$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.'}
 (async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();
+ if('serviceWorker'in navigator){const alt=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(alt&&!C&&!laeuft)location.reload()});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

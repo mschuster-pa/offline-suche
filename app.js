@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=9,DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=10,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
@@ -30,7 +30,7 @@ async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hi
   try{navigator.storage?.persist?.().catch?.(()=>{})}catch{}try{navigator.wakeLock?.request('screen').then(w=>{wach=w;if(!laeuft)w.release()}).catch(()=>{})}catch{}
   const I=JSON.parse(new TextDecoder().decode(await paket('q/index.json?'+Date.now(),()=>{})));let st=await hol('stand');
   // Neue Datenfassung: Texte (und fertig geladenes Audio) bleiben, nur Neues wird geholt. Alte Seitenbilder bleiben, bis das scharfe PDF da ist.
-  if(st?.v!==I.v){if(C){st={v:I.v,i:0,n:I.p.length,aus:'t'+(st?.i>=st?.n?'a':'')};await leg([['stand',st]])}else{await loesch();for(const x in T){delete T[x];delete KS[x]}st={v:I.v,i:0,aus:''}}}
+  if(st?.v!==I.v){if(C){st={v:I.v,i:0,n:I.p.length,aus:'t'+(st?.i>=st?.n?'a':'')};await leg([['stand',st]])}else{await loesch();if(I.ton===TV)await leg([['ton',TV]]);for(const x in T){delete T[x];delete KS[x]}st={v:I.v,i:0,aus:''}}}
   const aus=x=>(st.aus||'').includes(x[1]),ges=I.p.reduce((a,x)=>a+(aus(x)?0:x[0]),0);
   let fertig=I.p.slice(0,st.i).reduce((a,x)=>a+(aus(x)?0:x[0]),0);const t0=Date.now(),ab=fertig,zeig=n=>{const da=fertig+n,sek=(Date.now()-t0)/1000,v=(da-ab)/sek,rest=v>0?(ges-da)/v/60:0;pr.value=da/ges;lz((C?'Du kannst schon suchen. Scharfe Originalseiten laden noch: ':'Handbücher werden geladen: ')+mb(da)+' von '+mb(ges)+' MB'+(sek>8&&rest?', noch etwa '+(rest<1.5?'1 Minute':Math.round(rest)+' Minuten'):'')+'. App bitte offen lassen.')};
   for(let i=st.i;i<I.p.length;i++){if(aus(I.p[i]))continue;zeig(0);const r=await paket('q/'+i+'.bin?'+I.v,zeig);try{k=await crypto.subtle.decrypt({name:'AES-GCM',iv:r.subarray(0,12)},key,r.subarray(12))}catch{if(r.length!==I.p[i][0]){i--;continue}if(C)throw Error('Der gespeicherte Link passt nicht mehr.');await leg([['schluessel',undefined]]);$('lk').value='';$('ein').hidden=false;throw Error('Der Link passt nicht zu den Daten.')}
@@ -46,6 +46,11 @@ const OHNE=['perfinit','rcfskript','aenderungen'];// nur Text, kein PDF
 const zeit=t=>new Date(t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function haken(art,titel,zeilen){$('pz').hidden=!!cur;$('pz').className=art;$('pi').textContent=art==='gut'?'✓':art==='warn'?'!':'…';$('pt').textContent=titel;$('pd').replaceChildren(...zeilen.map(z=>{const l=document.createElement('li');l.textContent=z;return l}))}
 let prueft=false;
+// Nachträge ohne Neuladen der Handbücher: CPDLC-Liste und korrigierter RCF-Ton. Alles erst vollständig holen, dann in einem Schritt speichern.
+async function stueck(u,n){const s=await hol('schluessel');if(!s)throw Error('Schlüssel fehlt');const r=await fetch(u,{cache:'no-store',signal:AbortSignal.timeout(90000)});if(!r.ok)throw Error('netz');const b=new Uint8Array(await r.arrayBuffer());if(n&&[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16)!==n)throw Error('noch alter Stand');
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']),b.subarray(12))}
+async function nachtrag(st){try{if(await hol('cpdlcv')!==CV){const v=JSON.parse(new TextDecoder().decode(await stueck('q/cpdlc.bin?'+CV)));await leg([['cpdlc',v],['cpdlcv',CV]])}}catch(e){console.warn(e)}
+ if(!laeuft&&st?.v===DV&&st.i>=st.n&&await hol('ton')!==TV)try{const W=[];let j=0;for(const[i,n]of TP){haken('lauf','Korrigierter RCF-Ton wird geladen',[++j+' von '+TP.length+' Teilen. Suchen geht weiter.']);const k=await stueck('q/'+i+'.bin?'+TV,n),l=new DataView(k).getUint32(0);let q=4+l;for(const[x,z]of JSON.parse(new TextDecoder().decode(new Uint8Array(k,4,l)))){W.push([x,k.slice(q,q+z)]);q+=z}}await leg([...W,['ton',TV]])}catch(e){console.warn(e)}}
 async function pruefe(){if(C)$('tb').hidden=false;if(!C||prueft)return;prueft=true;try{
  const st=await hol('stand'),K=new Set(await new Promise((o,x)=>{const q=db.transaction('d').objectStore('d').getAllKeys();q.onsuccess=()=>o(q.result);q.onerror=()=>x(q.error)}));let fehlt=[];
  for(const c of C.b){if(!K.has('t/'+c.k+'.txt.gz')){fehlt.push(c.t);continue}if(OHNE.includes(c.k))continue;const m=await hol('dok/'+c.k);let ok=!!m;for(let i=0;ok&&i<Math.ceil(m.n/STK);i++)ok=K.has('d/'+c.k+'.'+i);if(!ok)fehlt.push(c.t)}
@@ -55,8 +60,10 @@ async function pruefe(){if(C)$('tb').hidden=false;if(!C||prueft)return;prueft=tr
  if(neu&&neu.app<=APP&&neu.daten===DV)await leg([['geprueft',Date.now()]]);const zul=await hol('geprueft');
  if(neu&&neu.app>APP){navigator.serviceWorker?.getRegistration().then(x=>x?.update()).catch(()=>{});haken('lauf','Neue Version wird geholt',['Die App startet dafür gleich einmal neu.']);return}
  if(fehlt.length&&!laeuft&&st?.i>=st?.n&&neu){await leg([['stand',{v:'neu',i:0,n:1}]]);laden();return}
+ if(neu)await nachtrag(st);$('cb').hidden=!await hol('cpdlc');const ton=await hol('ton')===TV;
  const da=C.b.length-fehlt.filter(x=>!x.startsWith('Audio')).length;
  if(laeuft||fehlt.length||st?.v!==DV||st.i<st.n){haken('lauf','Noch nicht vollständig',[da+' von '+C.b.length+' Unterlagen sind fertig.',laeuft?'Der Rest lädt gerade.':'Mit Internet lädt der Rest weiter.']);return}
+ if(!ton){haken('lauf','Korrigierter RCF-Ton fehlt noch',['Die Handbücher sind vollständig. Mit Internet lädt der Ton beim nächsten Öffnen.']);return}
  if(!start){haken('lauf','Offline-Start wird eingerichtet',['Bitte die App einmal schließen und wieder öffnen.']);return}
  haken('gut',neu?'Alles geprüft und aktuell':'Vollständig und offline bereit',['Alle '+C.b.length+' Unterlagen sind vollständig gespeichert.','Die App startet und sucht ohne Internet.','App-Version '+APP+(neu?', das ist die neueste.':zul?', zuletzt online geprüft am '+zeit(zul)+'.':', noch nicht online geprüft.'),'Stand der Handbücher: '+C.stand+'. Neue Revisionen erkennt die App nicht.'])
  }catch(e){haken('warn','Prüfung nicht möglich',[e?.message||String(e)])}finally{prueft=false}}
@@ -65,6 +72,15 @@ $('tb').onclick=async()=>{const s=await hol('schluessel').catch(()=>null);if(!s)
 $('lc').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText($('lu').value);ok=true}catch{$('lu').focus();$('lu').setSelectionRange(0,999);try{ok=document.execCommand('copy')}catch{}}$('lm').textContent=ok?'✓ Link kopiert':'Kopieren ging nicht. Der Link ist markiert, bitte lange darauf tippen und kopieren.'};
 $('ls').onclick=async()=>{try{await navigator.share({title:'Handbücher BOX',url:$('lu').value})}catch(e){if(e?.name!=='AbortError')$('lm').textContent='Teilen ging nicht. Bitte „Kopieren“ benutzen.'}};
 $('lz2').onclick=()=>$('ld').close();$('ld').onclick=e=>{if(e.target===$('ld')){const b=$('ld').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('ld').close()}};
+// CPDLC Max Uplink Delay je FIR: sortieren nach ICAO-Code oder Name, filtern, Zeile antippen für Hinweis und Quelle.
+let cs='icao';try{cs=localStorage.getItem('cs')==='name'?'name':'icao'}catch{}
+async function cpdlc(){const D=await hol('cpdlc');if(!D)return;const i=cs==='icao'?0:1,w=$('cf').value.trim().toLowerCase(),nur=$('cn').checked,fest=x=>/^\d/.test(x[2])||x[2]==='leer lassen';
+ const Z=D.z.filter(x=>(!nur||fest(x))&&(!w||(x[0]+' '+x[1]).toLowerCase().includes(w))).sort((a,b)=>a[i].localeCompare(b[i],'de')||a[1-i].localeCompare(b[1-i],'de'));
+ for(const[b,n]of[['c1','icao'],['c2','name']])$(b).setAttribute('aria-pressed',cs===n);$('cz').textContent=Z.length+' von '+D.z.length+' Gebieten, Stand '+D.stand;
+ $('cl').replaceChildren(...Z.map(x=>{const d=document.createElement('details'),s=document.createElement('summary'),e=(t,c)=>{const n=document.createElement('span');n.className=c;n.textContent=t;return n};s.append(e(x[0],'ci'),e(x[1],'cg'),e(x[2]+(/^\d/.test(x[2])&&x[4].includes('*')?' *':''),fest(x)?'cw':'cw co'));const p=document.createElement('p');p.textContent=x[3]+'. ';const q=document.createElement('small');q.textContent='Quelle: '+x[4];d.append(s,p,q);return d}));
+ if(!Z.length)$('cl').textContent='Kein Gebiet gefunden.';$('ch').replaceChildren(...D.h.map(t=>{const l=document.createElement('li');l.textContent=t;return l}))}
+$('cb').onclick=async()=>{await cpdlc();$('cd').showModal();$('cd').scrollTop=0;$('cx').focus()};$('cx').onclick=()=>$('cd').close();$('cf').oninput=$('cn').onchange=cpdlc;
+for(const[b,n]of[['c1','icao'],['c2','name']])$(b).onclick=()=>{cs=n;try{localStorage.setItem('cs',n)}catch{}cpdlc()};
 $('pn').onclick=()=>{haken('lauf','Wird geprüft',[]);pruefe()};
 $('lad').onclick=laden;
 $('lk').addEventListener('input',()=>{if(/#[\w-]{43}$/.test($('lk').value.trim())){$('ein').hidden=true;laden()}});

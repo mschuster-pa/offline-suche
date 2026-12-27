@@ -14,7 +14,7 @@ async function text(k){if(T[k])return T[k];const b=await hol('t/'+k+'.txt.gz');i
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 let laeuft=false;
 async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hidden=true;pr.hidden=false;let wach;
- try{let s=/^#([\w-]{43})$/.exec(location.hash)?.[1]||await hol('schluessel');if(!s)throw Error('Bitte öffne die App einmal über deinen persönlichen Link.');
+ try{let s=/#([\w-]{43})$/.exec(location.hash)?.[1]||/#([\w-]{43})$/.exec($('lk').value.trim())?.[1]||await hol('schluessel');if(!s){$('ein').hidden=false;throw Error('Der persönliche Link fehlt noch.')}
   const key=await crypto.subtle.importKey('raw',b64(s),'AES-GCM',false,['decrypt']);await leg([['schluessel',s]]);
   try{await navigator.storage?.persist?.()}catch{}try{wach=await navigator.wakeLock?.request('screen')}catch{}
   const I=await(await netz('daten/index.json')).json();let st=await hol('stand');if(st?.v!==I.v){await loesch();await leg([['schluessel',s]]);for(const k in T){delete T[k];delete KS[k]}C=null;st={v:I.v,i:0}}
@@ -27,6 +27,8 @@ async function laden(){if(laeuft)return;laeuft=true;const pr=$('pr');$('lad').hi
  finally{pr.hidden=true;laeuft=false;wach?.release?.().catch(()=>{})}}
 async function netz(u){for(let v=0;;v++){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return r;throw 0}catch{if(v>3)throw Error('Verbindung unterbrochen. Beim nächsten Versuch geht es an dieser Stelle weiter.');await new Promise(o=>setTimeout(o,800*2**v))}}}
 $('lad').onclick=laden;
+$('lk').addEventListener('input',()=>{if(/#[\w-]{43}$/.test($('lk').value.trim())){$('ein').hidden=true;laden()}});
+$('kop').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('kop').textContent='Kopiert'}catch{$('kop').textContent='Bitte die Adresse oben kopieren'}};
 
 function row(t,s,go){const b=document.createElement('button');b.type='button';b.className='r';const h=document.createElement('b');h.textContent=t;const p=document.createElement('span');p.textContent=s;b.append(h,p);b.onclick=go;return b}
 async function seite(k,n){const c=C.b.find(x=>x.k===k);n=Math.max(1,Math.min(c.n,n||1));if(!cur)y=scrollY;cur=[k,n];$('li').hidden=true;$('kopf').hidden=true;$('st').hidden=true;$('v').hidden=false;
@@ -68,7 +70,7 @@ $('q').addEventListener('input',()=>{if(!$('q').value)$('fo').requestSubmit()});
 
 async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C;$('leer').hidden=da;$('fo').hidden=$('li').hidden=!da;
  if(!da){const app=navigator.standalone||matchMedia('(display-mode:standalone)').matches,ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  $('ios').hidden=app||!ios;$('st').textContent='';if(app||!ios)laden();return}
+  $('ios').hidden=$('lad').hidden=app||!ios;if(!app&&ios)$('lad').hidden=true;$('st').textContent='';if(app||!ios)laden();return}
  $('wo').replaceChildren(new Option('In allen Unterlagen','alle'),new Option('Nur OM-A, FCOM, FCTM, QRH, AFM, SEP','kern'),...C.b.map(c=>new Option('Nur '+c.t,c.k)));
  const h=document.createElement('h2');h.textContent='Alle Unterlagen';$('tr').replaceChildren();$('bu').hidden=false;$('bu').replaceChildren(h,...C.b.map(c=>row(c.t,(c.s?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>seite(c.k,1))));
  au.forEach(u=>URL.revokeObjectURL(u));au=[];$('au').replaceChildren();

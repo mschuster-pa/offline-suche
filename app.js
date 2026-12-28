@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=10,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=11,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
@@ -122,9 +122,11 @@ let dreh;addEventListener('resize',()=>{clearTimeout(dreh);const b=innerWidth;dr
 const KAP=/^((?:[A-Z]{1,3}\.)?\d{1,2}(?:\.\d{1,3}){1,5})\s+([A-ZÄÖÜ][^\n]{2,90})$/,INH=/(\s{2,}|\.{3,}|\s)[A-Z]{0,4}-?\d{1,3}(-\d{1,4})?$/,KS={};
 function kapitel(k,P){if(KS[k])return KS[k];let z='';return KS[k]=P.map(p=>{const L=[],zl=p.split('\n').map(x=>x.trim());if(zl.filter(x=>KAP.test(x)&&INH.test(x)).length>4)return{v:'',L,toc:true};const v=z;let o=0;for(const x of p.split('\n')){const m=KAP.exec(x.trim());if(m){z=m[1]+' '+m[2].replace(/\s+/g,' ');L.push([o,z])}o+=x.length+1}return{v,L}})}
 const teil=(t,q)=>{const f=document.createDocumentFragment(),l=t.toLowerCase();let i=0;for(let j=l.indexOf(q);j>=0;j=l.indexOf(q,j+q.length)){const m=document.createElement('mark');m.textContent=t.slice(j,j+q.length);f.append(t.slice(i,j),m);i=j+q.length}f.append(t.slice(i));return f};
-function karte(c,h,q,lang){const b=row((h.kap||'Seite '+h.n)+(lang?' · '+c.t:''),'',()=>seite(c.k,h.n));if(h.kap||lang){const u=document.createElement('small');u.textContent=(lang?c.t+', ':'')+'Seite '+h.n;b.firstChild.textContent=h.kap||c.t;b.insertBefore(u,b.lastChild)}
+// Jeder Treffer nennt zuerst Dokument und Seite, dann das Kapitel.
+const dn=c=>(c.s==='Line Training'?'Line Training, ':'')+c.t;
+function karte(c,h,q,lang){const b=row(h.kap||'','',()=>seite(c.k,h.n)),u=document.createElement('div'),nm=document.createElement('em');u.className='dk';nm.textContent=dn(c).replace(/ \(.*\)$/,'');u.append(nm,' Seite '+h.n);if(!h.kap)b.firstChild.remove();b.prepend(u)
  const v=Math.max(0,h.i-(lang?60:90)),e=h.i+(lang?520:200);b.lastChild.append(v?'… ':'',teil(h.s.slice(v,e),q),e<h.s.length?' …':'');return b}
-function gruppe(c,H,q,offen){const d=document.createElement('details');d.id='g-'+c.k;d.open=offen;const m=document.createElement('summary');m.textContent=c.t+' ('+H.length+(H.length===1?' Stelle)':' Stellen)');d.append(m);let z=0;
+function gruppe(c,H,q,offen){const d=document.createElement('details');d.id='g-'+c.k;d.open=offen;const m=document.createElement('summary');m.textContent=dn(c)+' ('+H.length+(H.length===1?' Stelle)':' Stellen)');d.append(m);let z=0;
  const mehr=document.createElement('button');mehr.type='button';const zeig=()=>{for(const h of H.slice(z,z+60))mehr.before(karte(c,h,q));z+=60;if(z>=H.length)mehr.remove();else mehr.textContent='Weitere '+(H.length-z)+' Stellen zeigen'};
  d.append(mehr);mehr.onclick=zeig;let da=false;const los=()=>{if(d.open&&!da){da=true;zeig()}};d.addEventListener('toggle',los);los();return d}
 const ueber=t=>{const h=document.createElement('h2');h.textContent=t;return h};
@@ -139,9 +141,9 @@ $('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replac
  top.sort((a,b)=>b[0]-a[0]);
  if(z){if(z>4&&w!=='kern'||E.length>1){f.append(ueber('Das Wichtigste'),...top.slice(0,8).map(t=>karte(t[1],t[2],q,true)))}
   f.append(ueber('Alle Textstellen'),...E.map(([c,H],i)=>gruppe(c,H,q,z<=60||(E.length===1))));
-  const ol=document.createElement('ol');ol.className='qv';for(const[c,H]of E){const li=document.createElement('li'),b=document.createElement('b');b.textContent=c.t+(c.r?', '+c.r:'');li.append(b);const M=new Map;for(const h of H){if(!M.has(h.n))M.set(h.n,h.kap)}
+  const ol=document.createElement('ol');ol.className='qv';for(const[c,H]of E){const li=document.createElement('li'),b=document.createElement('b');b.textContent=dn(c)+(c.r?', '+c.r:'');li.append(b);const M=new Map;for(const h of H){if(!M.has(h.n))M.set(h.n,h.kap)}
    const kp=[...new Set([...M.values()].filter(Boolean).map(t=>t.split(' ')[0]))];if(kp.length){const p=document.createElement('div');p.textContent='Abschnitte: '+kp.slice(0,30).join(', ')+(kp.length>30?' und '+(kp.length-30)+' weitere':'');li.append(p)}
-   const p=document.createElement('div');p.className='sz';p.append('Seiten: ');[...M.keys()].slice(0,80).forEach(n=>{const a=document.createElement('button');a.type='button';a.textContent=n;a.setAttribute('aria-label',c.t+' Seite '+n);a.onclick=()=>seite(c.k,n);p.append(a)});if(M.size>80)p.append(' und '+(M.size-80)+' weitere');li.append(p);ol.append(li)}
+   const p=document.createElement('div');p.className='sz';p.append('Seiten in '+dn(c)+': ');[...M.keys()].slice(0,80).forEach(n=>{const a=document.createElement('button');a.type='button';a.textContent='S. '+n;a.setAttribute('aria-label',dn(c)+' Seite '+n);a.onclick=()=>seite(c.k,n);p.append(a)});if(M.size>80)p.append(' und '+(M.size-80)+' weitere');li.append(p);ol.append(li)}
   f.append(ueber('Quellenverzeichnis'),ol);$('tr').append(f)}
  $('st').textContent=(z?z+' Textstellen in '+E.length+(E.length===1?' Unterlage':' Unterlagen'):'Nichts gefunden')+(x?'. '+x+' Unterlagen konnten nicht gelesen werden.':'.')};
 $('q').addEventListener('input',()=>{if(!$('q').value)$('fo').requestSubmit()});

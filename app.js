@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=11,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=12,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});
@@ -130,8 +130,9 @@ function gruppe(c,H,q,offen){const d=document.createElement('details');d.id='g-'
  const mehr=document.createElement('button');mehr.type='button';const zeig=()=>{for(const h of H.slice(z,z+60))mehr.before(karte(c,h,q));z+=60;if(z>=H.length)mehr.remove();else mehr.textContent='Weitere '+(H.length-z)+' Stellen zeigen'};
  d.append(mehr);mehr.onclick=zeig;let da=false;const los=()=>{if(d.open&&!da){da=true;zeig()}};d.addEventListener('toggle',los);los();return d}
 const ueber=t=>{const h=document.createElement('h2');h.textContent=t;return h};
-$('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase(),w=$('wo').value,g=++lauf;suchwort=q;$('tr').replaceChildren();if(!q){$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';$('bu').hidden=false;return}
- $('q').blur();$('bu').hidden=true;const ks=w==='kern'?KERN:w==='alle'?C.b.map(c=>c.k).filter(k=>k!=='ear').concat('ear'):[w],E=[],re=new RegExp('(^|[^a-z0-9äöüß])'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9äöüß])');let z=0,x=0;
+$('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase(),g=++lauf;suchwort=q;$('tr').replaceChildren();if(!q){$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';$('bu').hidden=false;return}
+ if(!wahl.size){$('bu').hidden=true;$('st').textContent='Kein Dokument ausgewählt. Bitte mindestens eines anhaken.';wauf(true);return}
+ $('q').blur();wauf(false);$('bu').hidden=true;const ks=C.b.map(c=>c.k).filter(k=>k!=='ear').concat('ear').filter(k=>wahl.has(k)),E=[],re=new RegExp('(^|[^a-z0-9äöüß])'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![a-z0-9äöüß])');let z=0,x=0;
  for(const k of ks){const c=C.b.find(v=>v.k===k);if(!c)continue;$('st').textContent=(z?z+' Stellen bisher. ':'')+'Suche in '+c.t+' …';let P;try{P=await text(k)}catch{x++;continue}if(g!==lauf)return;const K=kapitel(k,P),H=[];
   P.forEach((p,n)=>{const l=p.toLowerCase();let s,sl,vor=-1,j=0;const roh=q.includes(' ')?null:q;if(roh&&!l.includes(roh))return;s=p.replace(/\s+/g,' ').trim();sl=s.toLowerCase();let r=-1;const rx=roh?null:new RegExp(q.split(' ').map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+'),'g');for(let i=sl.indexOf(q);i>=0;i=sl.indexOf(q,i+q.length)){r=roh?l.indexOf(roh,r+1):(rx.exec(l)?.index??-1);let kap=K[n].v;if(r>=0)for(const[o,t]of K[n].L)if(o<=r)kap=t;if(r<0&&K[n].L[0])kap=K[n].L[0][1];
     const kt=kap.toLowerCase();let w=K[n].toc?-50:0;if(re.test(kt)){w+=30;if(kt.length<q.length+45)w+=15}if(re.test(sl.slice(Math.max(0,i-1),i+q.length+1)))w+=5;else w-=60;if(/ (is|are|ist|sind|means|bedeutet|heißt|heisst|gilt|definition)\b/.test(sl.slice(i,i+q.length+60)))w+=12;H.push({n:n+1,s,i,kap,w})}});
@@ -139,13 +140,26 @@ $('fo').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim().replac
  const f=document.createDocumentFragment(),lern=C.b.filter(c=>/Lernblatt|Line Training/.test(c.s)).map(c=>c.k),top=[];
  for(const[c,H]of E){const bon=KERN.includes(c.k)?14:lern.includes(c.k)?10:c.k==='ear'?-6:0,ge=new Set;for(const h of [...H].sort((a,b)=>b.w-a.w||a.n-b.n)){if(h.w<0||ge.size>=3)break;const id=h.kap||h.n;if(ge.has(id))continue;ge.add(id);top.push([h.w+bon-ge.size*6,c,h])}}
  top.sort((a,b)=>b[0]-a[0]);
- if(z){if(z>4&&w!=='kern'||E.length>1){f.append(ueber('Das Wichtigste'),...top.slice(0,8).map(t=>karte(t[1],t[2],q,true)))}
+ if(z){if(z>4||E.length>1){f.append(ueber('Das Wichtigste'),...top.slice(0,8).map(t=>karte(t[1],t[2],q,true)))}
   f.append(ueber('Alle Textstellen'),...E.map(([c,H],i)=>gruppe(c,H,q,z<=60||(E.length===1))));
   const ol=document.createElement('ol');ol.className='qv';for(const[c,H]of E){const li=document.createElement('li'),b=document.createElement('b');b.textContent=dn(c)+(c.r?', '+c.r:'');li.append(b);const M=new Map;for(const h of H){if(!M.has(h.n))M.set(h.n,h.kap)}
    const kp=[...new Set([...M.values()].filter(Boolean).map(t=>t.split(' ')[0]))];if(kp.length){const p=document.createElement('div');p.textContent='Abschnitte: '+kp.slice(0,30).join(', ')+(kp.length>30?' und '+(kp.length-30)+' weitere':'');li.append(p)}
    const p=document.createElement('div');p.className='sz';p.append('Seiten in '+dn(c)+': ');[...M.keys()].slice(0,80).forEach(n=>{const a=document.createElement('button');a.type='button';a.textContent='S. '+n;a.setAttribute('aria-label',dn(c)+' Seite '+n);a.onclick=()=>seite(c.k,n);p.append(a)});if(M.size>80)p.append(' und '+(M.size-80)+' weitere');li.append(p);ol.append(li)}
   f.append(ueber('Quellenverzeichnis'),ol);$('tr').append(f)}
- $('st').textContent=(z?z+' Textstellen in '+E.length+(E.length===1?' Unterlage':' Unterlagen'):'Nichts gefunden')+(x?'. '+x+' Unterlagen konnten nicht gelesen werden.':'.')};
+ $('st').textContent=(z?z+' Textstellen in '+E.length+(E.length===1?' Unterlage':' Unterlagen'):'Nichts gefunden'+(wahl.size<C.b.length?' in den ausgewählten Dokumenten':''))+(x?'. '+x+' Unterlagen konnten nicht gelesen werden.':'.')};
+// Auswahl der Dokumente: Haken je Unterlage oder Gruppe, bleibt gespeichert. Ohne gespeicherte Auswahl gilt alles.
+let wahl=new Set(),wneu=false;
+const grp=c=>KERN.includes(c.k)?'Haupthandbücher':c.s==='Line Training'?'Line Training':c.s==='Lernblatt'?'Lernblätter':'Weitere Unterlagen';
+function wauf(an){const war=!$('wp').hidden;$('wp').hidden=!an;$('wo').setAttribute('aria-expanded',an);if(war&&!an&&wneu){wneu=false;return true}return false}
+function wzeig(){const a=C.b.filter(c=>wahl.has(c.k)),n=a.length;$('wt').textContent=n===C.b.length?'Suche in allen '+n+' Unterlagen':!n?'Kein Dokument ausgewählt':n===KERN.length&&a.every(c=>KERN.includes(c.k))?'Suche in den Haupthandbüchern':n<4?'Suche in '+a.map(dn).join(', '):'Suche in '+n+' von '+C.b.length+' Unterlagen';
+ for(const i of $('wl').querySelectorAll('input')){if(i.dataset.k)i.checked=wahl.has(i.dataset.k);else{const g=C.b.filter(c=>grp(c)===i.dataset.g),m=g.filter(c=>wahl.has(c.k)).length;i.checked=m===g.length;i.indeterminate=m>0&&m<g.length}}}
+function wsetz(s){wahl=s;wneu=true;try{if(s.size===C.b.length)localStorage.removeItem('wahl');else localStorage.setItem('wahl',JSON.stringify([...s]))}catch{}wzeig()}
+function wbau(){let a=null;try{a=JSON.parse(localStorage.getItem('wahl'))}catch{}const alle=C.b.map(c=>c.k);wahl=new Set(Array.isArray(a)?a.filter(k=>alle.includes(k)):alle);if(!wahl.size)wahl=new Set(alle);
+ const z=(t,k,g)=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';if(k)i.dataset.k=k;else{i.dataset.g=g;l.className='wg'}l.append(i,t);i.onchange=()=>{const s=new Set(wahl);for(const x of k?[k]:C.b.filter(c=>grp(c)===g).map(c=>c.k))i.checked?s.add(x):s.delete(x);wsetz(s)};return l};
+ $('wl').replaceChildren(...['Haupthandbücher','Weitere Unterlagen','Line Training','Lernblätter'].flatMap(g=>[z(g,'',g),...C.b.filter(c=>grp(c)===g).map(c=>z(c.t,c.k))]));wzeig()}
+const wzu=()=>{if(wauf(false)&&$('q').value.trim())$('fo').requestSubmit()};
+$('wo').onclick=()=>$('wp').hidden?wauf(true):wzu();$('wf').onclick=wzu;$('wa').onclick=()=>wsetz(new Set(C.b.map(c=>c.k)));$('wk').onclick=()=>wsetz(new Set(KERN));$('wn').onclick=()=>wsetz(new Set());
+$('xq').onclick=()=>{$('q').value='';$('fo').requestSubmit();$('q').focus()};
 $('q').addEventListener('input',()=>{if(!$('q').value)$('fo').requestSubmit()});
 
 async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C;$('leer').hidden=da;$('fo').hidden=$('li').hidden=!da;
@@ -155,7 +169,7 @@ async function start(){C=await hol('katalog');const st=await hol('stand'),da=!!C
 // Baut die Oberfläche auf. nurStatus: nach dem Laden nur die Statuszeile, damit eine offene Suche stehen bleibt.
 async function zeigen(nurStatus){const st=await hol('stand'),voll=st&&st.i>=st.n;if(nurStatus){if(!$('tr').childElementCount&&!cur)$('st').textContent=C.b.length+' Unterlagen, offline verfügbar.';return}
  C=await hol('katalog');$('leer').hidden=true;$('fo').hidden=$('li').hidden=false;
- $('wo').replaceChildren(new Option('In allen Unterlagen','alle'),new Option('Nur OM-A, FCOM, FCTM, QRH, AFM, SEP','kern'),...C.b.map(c=>new Option('Nur '+c.t,c.k)));
+ wbau();
  const h=document.createElement('h2');h.textContent='Alle Unterlagen';$('tr').replaceChildren();$('bu').hidden=false;$('bu').replaceChildren(h,...C.b.map(c=>row(c.t,(c.s?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>seite(c.k,1))));
  au.forEach(u=>URL.revokeObjectURL(u));au=[];$('au').replaceChildren();
  for(const a of C.a){const d=document.createElement('div'),b=document.createElement('button');b.type='button';b.className='r';b.textContent='▶ '+a.t;b.onclick=async()=>{const m=[];for(let i=0;i<a.p;i++)m.push(await hol('a/'+a.f+'.'+i));if(m.some(x=>!x)){b.textContent=a.t+' (lädt noch)';setTimeout(()=>b.textContent='▶ '+a.t,2500);return}const u=URL.createObjectURL(new Blob(m,{type:'audio/mpeg'}));au.push(u);const p=document.createElement('audio');p.controls=true;p.src=u;p.setAttribute('aria-label',a.t);const t=document.createElement('div');t.textContent=a.t;d.replaceChildren(t,p);p.play().catch(()=>{})};d.append(b);$('au').append(d)}

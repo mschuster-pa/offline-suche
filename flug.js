@@ -1,10 +1,10 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30a';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-30b';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
-const trenn=s=>s.replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
+const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
 const knopf=(t,c,go)=>{const b=el('button',c,t);b.type='button';b.onclick=go;return b};
 const fett=s=>{const f=document.createDocumentFragment();s.split('**').forEach((t,i)=>{if(t)f.append(i%2?el('b','',t):t)});return f};
 const doc=k=>C.b.find(c=>c.k===k),lies=(k,n)=>{suchwort='';seite(k,n)};
@@ -19,27 +19,40 @@ function zurueck(){schirm.pop();const s=schirm.at(-1);if(s)male();else if(!$('q'
 $('kz').onclick=zurueck;$('kh').onclick=()=>{schirm.length=0;if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};
 const titel=t=>{$('kt').textContent=t};
 
-// Startseite
+// Startseite: Sofort, Strecke, Werkzeuge, Handbücher. Alles in festen Spalten.
+const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el('span','',s)]:[]);return b};
 function heim(){if(!C)return;const K=[];
- if(KA){K.push(ueber('Im Flug'),el('div','gb',...KA.g.map(g=>el('div','geb',el('div','gt',el('b','',g.t),el('span','',g.s)),el('div','gk',knopf('Normal','ok',()=>gebiet(g.id,false)),knopf('Notfall','not',()=>gebiet(g.id,true)))))))}
+ if(KA)K.push(ueber('Sofort'),el('div','k4 so',kachel('Memory Items','und Manöver','rt',memory),kachel('Rapid Descent','Druckverlust','rt',()=>karteAuf('mi-druck',true)),kachel('Drift Down','Triebwerksausfall','rt',()=>karteAuf('mi-motor',true)),kachel('Freighter Descent','Feuer Main Deck','rt',()=>karteAuf('mi-feuer',true))),
+  ueber('Strecke'),el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',()=>gebiet(g.id,false)),knopf('Notfall','not',()=>gebiet(g.id,true))))));
  else K.push(el('p','leise','Die Schnellkarten für Pazifik, Atlantik und L888 laden mit Internet automatisch.'));
- const fav=ls('fav')||[],no=Object.keys(ls('notiz')||{});
- K.push(el('div','wz',knopf('★ Favoriten'+(fav.length?' ('+fav.length+')':''),'',()=>oeffne(favoriten)),knopf('✎ Notizen'+(no.length?' ('+no.length+')':''),'',()=>oeffne(notizen)),...KA?[knopf('Quiz','',()=>oeffne(quiz))]:[],knopf('CPDLC-Zeiten','',zeigCpdlc)));
+ const fav=ls('fav')||[],no=Object.keys(ls('notiz')||{}),z=n=>n?n+' gespeichert':'noch leer';
+ K.push(ueber('Werkzeuge'),el('div','k4',kachel('Favoriten',z(fav.length),'',()=>oeffne(favoriten)),kachel('Notizen',z(no.length),'',()=>oeffne(notizen)),...KA?[kachel('Quiz',KA.quiz.length+' Fragen','',()=>oeffne(quiz))]:[],kachel('CPDLC-Zeiten','Uplink Delay','',zeigCpdlc)));
+ K.push(ueber('Handbücher'),el('div','k4 hb1',...KERN.map(k=>kachel(doc(k).t.replace(' Manual',''),{oma:'Verfahren, Regeln',fcom1:'Normal, Limits',fcom2:'Systeme',fctm:'Training',qrh:'Checklisten',afm:'Flight Manual',sep:'Safety'}[k]||doc(k).s,'',()=>buch(k))),kachel('Weitere',C.b.length-KERN.length+' Unterlagen','',()=>oeffne(weitere))));
  const su=ls('such')||[],se=(ls('zuletzt')||[]).filter(x=>doc(x[0]));
- if(su.length||se.length){K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('🔍 '+t,'',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',()=>lies(k,n)))))}
- K.push(ueber('Haupthandbücher'),el('div','hb',...KERN.map(k=>{const c=doc(k),b=knopf('','',()=>buch(k));b.append(el('b','',c.t),el('span','',trenn(c.s)));return b})));
- for(const g of['Weitere Unterlagen','Line Training','Lernblätter']){const d=el('details','',el('summary','',g));d.append(...C.b.filter(c=>grp(c)===g).map(c=>row(c.t,(c.s&&c.s!==g?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>buch(c.k))));K.push(d)}
+ if(su.length||se.length)K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('„'+t+'“','',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',()=>lies(k,n)))));
  $('bu').replaceChildren(...K)}
+function weitere(){titel('Weitere Unterlagen');for(const g of['Weitere Unterlagen','Line Training','Lernblätter'])$('ki').append(el('h3','',g==='Weitere Unterlagen'?'Nachschlagen':g),...C.b.filter(c=>grp(c)===g).map(c=>row(c.t,(c.s&&c.s!==g&&c.s!=='Lernblatt'?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>buch(c.k))))}
 const zeigCpdlc=()=>$('cb').click();
+// Liste: links der Name, rechts der kurze Hinweis, immer eine Spalte
+const zeileK=(i,not)=>{const cp=i==='cpdlc',x=cp?{t:'CPDLC-Zeiten',s:'Max Uplink Delay je FIR'}:KA.k[i],b=knopf('','lz',cp?zeigCpdlc:()=>karteAuf(i,not));b.append(el('b','',trenn(x.t)),el('span','',x.s));return b};
+function memory(){oeffne(()=>{titel('Memory Items und Manöver');$('ku').className='rot';$('ki').append(...KA.m.flatMap(([t,L])=>[el('h3','',t),el('div','li1',...L.map(i=>zeileK(i,true)))]))})}
 
-// Gebiet: oben groß umschalten zwischen Normal und Notfall, darunter die Themen
-function gebiet(id,not){const zst={not};oeffne(function f(){const g=KA.g.find(x=>x.id===id);titel(g.t);$('ku').className=zst.not?'rot':'gruen';
+// Gebiet: Normal ist ein Ablauf vom Boden bis zum Exit Point, eine Phase ist offen. Notfall ist eine Liste nach Dringlichkeit.
+function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===id);titel(g.t);$('ku').className=zst.not?'rot':'gruen';
  const um=(t,n,c)=>{const b=knopf(t,c,()=>{zst.not=n;male();scrollTo(0,0)});b.setAttribute('aria-pressed',zst.not===n);return b};
- $('ki').append(el('div','um',um('Normal',false,'ok'),um('Notfall',true,'not')),el('div','th',...g[zst.not?'e':'n'].map(i=>{const x=KA.k[i],b=knopf('','',()=>karteAuf(i,zst.not));b.append(el('b','',trenn(x.t)),el('span','',x.s));return b}),...zst.not?[]:[(()=>{const b=knopf('','',zeigCpdlc);b.append(el('b','',"CPDLC-Zeiten"),el('span','','Max Uplink Delay je FIR'));return b})()]))})}
-const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. |2\. Höhe kann nicht)/;
-function karteAuf(i,not){if(!KA?.k[i])return;not??=KA.g.some(g=>g.e.includes(i)&&!g.n.includes(i));oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
+ $('ki').append(el('div','um',um('Normal',false,'ok'),um('Notfall',true,'not')));
+ if(zst.not){$('ki').append(...g.e.flatMap(([t,L])=>[el('h3','',t),el('div','li1',...L.map(i=>zeileK(i,true)))]));return}
+ // offene Phase merken, nach 12 Stunden beginnt der nächste Flug wieder am Boden
+ const P=(ls('phase')||{})[id],n=g.p.length,auf1=P&&Date.now()-P[1]<432e5?Math.min(P[0],n-1):0,setz=i=>{const Q=ls('phase')||{};Q[id]=[i,Date.now()];ls('phase',Q)};
+ $('ki').append(el('div','ab1',...g.p.map((p,i)=>{const s=el('section','ph'+(i===auf1?' an':'')),kopf=knopf('','pk',()=>{const zu=s.classList.contains('an');zeig(zu?-1:i,false)}),in1=el('div','pi',zeilen(p.i));kopf.append(el('i','',String(i+1)),el('b','',p.z));
+  if(p.d.length)in1.append(el('p','leise mehr','Einzelheiten'),el('div','li1',...p.d.map(d=>zeileK(d,false))));if(i<n-1)in1.append(knopf('Weiter: '+g.p[i+1].z,'wt',()=>zeig(i+1,true)));s.append(kopf,in1);kopf.setAttribute('aria-expanded',i===auf1);return s})));
+ function zeig(i,rolle){[...document.querySelectorAll('.ph')].forEach((s,j)=>{s.classList.toggle('an',j===i);s.firstChild.setAttribute('aria-expanded',j===i)});if(i>=0){setz(i);if(rolle)document.querySelectorAll('.ph')[i].scrollIntoView({block:'start'})}}})}
+// Zeilen im Checklistenstil "Punkt|Aktion", sonst als Satz
+const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');return b===undefined?el('p','',fett(a)):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
+const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
+function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i));oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
  const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
- $('ki').append(...vor.map(w=>el('p','ach',w)),...x.b.map(([t,L])=>el('section','ab',el('h3','',t),el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w))),
+ $('ki').append(...vor.map(w=>el('p','ach',w)),...x.b.map(([t,L])=>el('section','ab',el('h3','',t),L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w))),
   el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k))+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
 
 // Stern und Notiz für Seiten und Karten. Schlüssel: "<handbuch>:<seite>" oder "karte:<id>"
@@ -74,6 +87,19 @@ function buch(k){const c=doc(k);oeffne(()=>{titel(dn(c));const l=(ls('lese')||{}
   const baum=(a,e,ziel)=>{for(let i=a;i<e;){let j=i+1;while(j<e&&V[j][0]>V[i][0])j++;if(j===i+1)ziel.append(z(V[i]));else{const d=el('details','iw',el('summary','',V[i][1])),x=i,y=j;let da=false;d.ontoggle=()=>{if(d.open&&!da){da=true;d.append(z([0,'Kapitelanfang',V[x][2]]));baum(x+1,y,d)}};ziel.append(d)}i=j}};
   const zeig=()=>{const w=f.value.trim().toLowerCase();L.replaceChildren();if(!w){baum(0,V.length,L);return}const T=V.filter(x=>x[1].toLowerCase().includes(w));L.append(...T.slice(0,150).map(z));if(!T.length)L.append(el('p','leise','Kein Kapitel gefunden.'));if(T.length>150)L.append(el('p','leise','Noch '+(T.length-150)+' weitere. Bitte genauer eingeben.'))};f.oninput=zeig;zeig()})()})}
 
+// Vorschläge beim Tippen: Schnellkarten, gleichbedeutende Begriffe, Wörter aus den Handbüchern, Kapitel
+let vt=0;const vzu=()=>{$('vl').hidden=true;$('q').setAttribute('aria-expanded','false')};
+async function vorschlag(){const g=++vt,q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase();if(q.length<2||!KA){vzu();return}TOC??=await hol('toc');if(g!==vt)return;
+ const A=[],da=new Set,am=(t,x)=>{const i=t.indexOf(x);return i===0||(i>0&&/[^a-zäöüß0-9]/.test(t[i-1]))},put=(t,s,go,c)=>{const k=c+t.toLowerCase().replace(/[\s-]/g,'');if(A.length>=8||da.has(k))return;da.add(k);A.push([t,s,go])},such=t=>()=>{$('q').value=t;$('fo').requestSubmit()};
+ const W=q.split(' '),K=Object.values(KA.k).map(x=>{const n=gname(x.id),t=((n?n+' ':'')+x.t+' '+x.s).toLowerCase();return[x,n,W.every(w=>am(t,w))?(x.id.startsWith('mi-')?0:am(x.t.toLowerCase(),q)?1:2):W.every(w=>am(x.kw,w))?3:9]}).filter(x=>x[2]<9).sort((a,b)=>a[2]-b[2]);
+ for(const[x,n]of K.slice(0,3))put((n?n+': ':'')+x.t,'Schnellkarte',()=>{vzu();$('q').blur();karteAuf(x.id)},'k');
+ const l=W.at(-1),vor=q.slice(0,q.length-l.length);let z=0;if(vor)for(const G of KA.syn)for(const t of G)if(t.startsWith(q)&&z<2){z++;put(t,'Suchen',such(t),'s')}
+ if(!vor){for(const G of KA.syn)for(const t of G)if(t.startsWith(q)&&z<2){z++;put(t[0].toUpperCase()+t.slice(1),'Suchen',such(t),'s')}z=0;for(const w of KA.woerter)if(w.toLowerCase().startsWith(q)&&z<3){z++;put(w,'Suchen',such(w),'s')}}
+ z=0;for(const k of[...KERN,...Object.keys(TOC||{}).filter(k=>!KERN.includes(k))]){let j=0;for(const[,t,n]of TOC?.[k]||[]){if(z>=4||j>=2)break;if(t.length<70&&am(t.toLowerCase(),q)){z++;j++;put(t.replace(/^[A-Z]*\.?[\d.]+\s+/,''),dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,()=>{vzu();$('q').blur();lies(k,n)},k+n)}}}
+ if(!A.length){vzu();return}
+ $('vl').replaceChildren(...A.map(([t,s,go])=>{const b=knopf('','',()=>{vzu();go()});b.append(el('span','',t),el('small','',s));return b}));$('vl').hidden=false;$('q').setAttribute('aria-expanded','true')}
+$('q').addEventListener('input',vorschlag);$('q').addEventListener('focus',vorschlag);$('q').addEventListener('keydown',e=>{if(e.key==='Escape')vzu()});$('fo').addEventListener('submit',()=>{vt++;vzu()});document.addEventListener('pointerdown',e=>{if(!$('fo').contains(e.target))vzu()});
+
 // Suche: gleichbedeutende Begriffe, passende Schnellkarten, Vorschläge bei Tippfehlern
 function auchSuchen(q){const G=(KA?.syn||[]).filter(g=>g.includes(q)),A=[...new Set(G.flat())].filter(t=>t!==q&&!t.includes(q)&&!q.includes(t));return A.filter(t=>!A.some(u=>u!==t&&t.includes(u)))}
 function auchZeile(A){return el('p','auch','Auch gesucht: '+A.slice(1).map(a=>a.q).join(', ')+'. ',knopf('Nur „'+A[0].q+'“','kl',()=>{nurGenau=true;$('fo').requestSubmit()}))}
@@ -85,9 +111,9 @@ let WS=null;function meintest(q){if(!WS||WS.n!==Object.keys(T).length){const M=n
 
 // Quiz: 10 zufällige Fragen, nach jeder Antwort Erklärung und Handbuchseite
 const misch=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function quiz(){titel('Quiz');$('ki').append(el('p','leise','10 Fragen, nach jeder Antwort siehst du die Erklärung und die Handbuchseite.'),el('div','th',...[['','Gemischt'],['pac','Pazifik'],['nat','Atlantik'],['l888','L888 und P500'],['sfo','SFO und Notfall']].map(([id,t])=>{const Q=KA.quiz.filter(q=>!id||q[0]===id),b=knopf('','',()=>runde(misch(Q).slice(0,10),t)),r=(ls('quiz')||{})[t];b.append(el('b','',t),el('span','',Q.length+' Fragen'+(r?', zuletzt '+r:'')));return b})))}
+function quiz(){titel('Quiz');$('ki').append(el('p','leise','10 Fragen, nach jeder Antwort siehst du die Erklärung und die Handbuchseite.'),el('div','th',...[['','Gemischt'],['pac','Pazifik'],['nat','Atlantik'],['l888','L888 und P500'],['sfo','SFO und Notfall'],['mem','Memory Items']].map(([id,t])=>{const Q=KA.quiz.filter(q=>!id||q[0]===id),b=knopf('','',()=>runde(misch(Q).slice(0,10),t)),r=(ls('quiz')||{})[t];b.append(el('b','',t),el('span','',Q.length+' Fragen'+(r?', zuletzt '+r:'')));return b})))}
 function runde(Q,t){const s={i:0,r:0,f:[],w:null,m:Q.map(q=>misch(q[2]))};oeffne(()=>{titel('Quiz: '+t);const K=$('ki');
- if(s.i>=Q.length){const e=s.r+' von '+Q.length;if(!s.fertig){s.fertig=true;const R=ls('quiz')||{};R[t]=e;ls('quiz',R)}K.append(el('p','gross',e+' richtig'),el('div','wz',...s.f.length?[knopf('Falsche wiederholen','',()=>{schirm.pop();runde(misch(s.f),t)})]:[],knopf('Neue Runde','',()=>{const id={Pazifik:'pac',Atlantik:'nat','L888 und P500':'l888','SFO und Notfall':'sfo'}[t];schirm.pop();runde(misch(KA.quiz.filter(q=>!id||q[0]===id)).slice(0,10),t)}),knopf('Fertig','',zurueck)));return}
+ if(s.i>=Q.length){const e=s.r+' von '+Q.length;if(!s.fertig){s.fertig=true;const R=ls('quiz')||{};R[t]=e;ls('quiz',R)}K.append(el('p','gross',e+' richtig'),el('div','wz',...s.f.length?[knopf('Falsche wiederholen','',()=>{schirm.pop();runde(misch(s.f),t)})]:[],knopf('Neue Runde','',()=>{const id={Pazifik:'pac',Atlantik:'nat','L888 und P500':'l888','SFO und Notfall':'sfo','Memory Items':'mem'}[t];schirm.pop();runde(misch(KA.quiz.filter(q=>!id||q[0]===id)).slice(0,10),t)}),knopf('Fertig','',zurueck)));return}
  const q=Q[s.i],R=q[2][0];K.append(el('p','leise','Frage '+(s.i+1)+' von '+Q.length),el('p','frage',q[1]),el('div','aw',...s.m[s.i].map(a=>{const b=knopf(a,s.w===null?'':a===R?'ri':a===s.w?'fa':'',()=>{if(s.w!==null)return;s.w=a;if(a===R)s.r++;else s.f.push(q);male();$('qw')?.scrollIntoView({block:'nearest'})});b.disabled=s.w!==null&&a!==R&&a!==s.w;return b})));
  if(s.w!==null){const w=knopf(s.i+1<Q.length?'Nächste Frage':'Ergebnis','big',()=>{s.i++;s.w=null;male();scrollTo(0,0)});w.id='qw';K.append(el('p','erk',el('b','',s.w===R?'Richtig. ':'Leider falsch. '),(s.w===R?'':'Richtig ist: '+R+'. ')+q[3]),el('div','wz',knopf(dn(doc(q[4]))+', Seite '+q[5],'',()=>lies(q[4],q[5]))),w)}})}
 

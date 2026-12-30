@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30d';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-30f';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -22,7 +22,7 @@ const titel=t=>{$('kt').textContent=t};
 // Startseite: Sofort, Strecke, Werkzeuge, Handbücher. Alles in festen Spalten.
 const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el('span','',s)]:[]);return b};
 function heim(){if(!C)return;const K=[];
- if(KA)K.push(ueber('Sofort'),el('div','k4 so',kachel('Memory Items','und Manöver','rt',memory),kachel('Rapid Descent','Druckverlust','rt',()=>karteAuf('mi-druck',true)),kachel('Drift Down','Triebwerksausfall','rt',()=>karteAuf('mi-motor',true)),kachel('Freighter Descent','Feuer Main Deck','rt',()=>karteAuf('mi-feuer',true))),
+ if(KA)K.push(ueber('Sofort'),el('div','k4 so',kachel('Memory Items','und Manöver','rt',memory),kachel('Rapid Descent','Druckverlust','rt',()=>karteAuf('mi-druck',true)),kachel('Loss of Thrust','Drift Down','rt',()=>karteAuf('mi-motor',true)),kachel('Freighter Descent','Feuer Main Deck','rt',()=>karteAuf('mi-feuer',true))),
   // Direkt nach einem Update liegen kurz noch die alten Karten ohne Spickzettel im Speicher
   ...KA.sp?[ueber('Spickzettel'),el('div','k4 sk',kachel('Alle Themen',KA.sp.flatMap(x=>x[1]).length+' Karten','',()=>oeffne(spick)),kachel('TIBA-Call','Afghanistan','',()=>karteAuf('sp-tiba')),kachel('MAYDAY, PAN','zum Ablesen','',()=>karteAuf('sp-mayday')),kachel('RCF am DP','zu wenig Fuel','',()=>karteAuf('sp-rcf')))]:[],
   ueber('Strecke'),el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',()=>gebiet(g.id,false)),knopf('Notfall','not',()=>gebiet(g.id,true))))));
@@ -37,7 +37,10 @@ function weitere(){titel('Weitere Unterlagen');for(const g of['Weitere Unterlage
 const zeigCpdlc=()=>$('cb').click();
 // Liste: links der Name, rechts der kurze Hinweis, immer eine Spalte
 const zeileK=(i,not)=>{const cp=i==='cpdlc',x=cp?{t:'CPDLC-Zeiten',s:'Max Uplink Delay je FIR'}:KA.k[i],b=knopf('','lz',cp?zeigCpdlc:()=>karteAuf(i,not));b.append(el('b','',trenn(x.t)),el('span','',x.s));return b};
-function memory(){oeffne(()=>{titel('Memory Items und Manöver');$('ku').className='rot';$('ki').append(...KA.m.flatMap(([t,L])=>[el('h3','',t),el('div','li1',...L.map(i=>zeileK(i,true)))]))})}
+// Kernschritte einer Notfallkarte, nummeriert und groß
+const kern=x=>el('ol','kern',...x.kern.map(z=>el('li','',el('span','',fett(z)))));
+// Übersicht: jedes Thema mit Auslöser und Kernschritten, Antippen öffnet die ganze Karte
+function memory(){oeffne(()=>{titel('Memory Items und Manöver');$('ku').className='rot breit';$('ki').append(...KA.m.flatMap(([t,L])=>[el('h3','',t),L.every(i=>KA.k[i].kern)?el('div','mk',...L.map(i=>{const x=KA.k[i],b=knopf('','',()=>karteAuf(i,true));b.append(el('b','',x.t),el('span','',x.s),kern(x));return b})):el('div','li1',...L.map(i=>zeileK(i,true)))]))})}
 
 // Gebiet: Normal ist ein Ablauf vom Boden bis zum Exit Point, eine Phase ist offen. Notfall ist eine Liste nach Dringlichkeit.
 function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===id);titel(g.t);$('ku').className=zst.not?'rot':'gruen';
@@ -55,7 +58,7 @@ const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');if(b!==undef
 const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
 // Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
 function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
- return[...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L],i)=>el('section','ab'+(t==='Nicht vergessen'?' nv':'')+(t[0]==='?'?' fr':'')+(x.a&&i&&/^\??\d|^\?/.test(t)?' pf':''),el('h3','',t.replace(/^\?/,'')),x.a&&t!=='Nicht vergessen'||L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
+ return[...x.kern&&x.b.length>1?[el('section','kb',el('h3','',x.s),kern(x))]:[],...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L],i)=>el('section','ab'+(t==='Nicht vergessen'?' nv':'')+(t[0]==='?'?' fr':'')+(x.a&&i&&/^\??\d|^\?/.test(t)?' pf':''),el('h3','',t.replace(/^\?/,'')),x.a&&t!=='Nicht vergessen'||L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
 function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||(!i.startsWith('sp-')&&KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i)));if(i.startsWith('sp-'))not=false;oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
  $('ki').append(el('div','z2',...inhalt(x)),...x.v?[el('h3','qu','Passt dazu'),el('div','li1',...x.v.map(j=>zeileK(j)))]:[],
   el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k)).replace(/ \(.*\)$/,'')+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
@@ -137,8 +140,10 @@ function runde(Q,t){const s={i:0,r:0,f:[],w:null,m:Q.map(q=>misch(q[2]))};oeffne
  if(s.w!==null){const w=knopf(s.i+1<Q.length?'Nächste Frage':'Ergebnis','big',()=>{s.i++;s.w=null;male();scrollTo(0,0)});w.id='qw';K.append(el('p','erk',el('b','',s.w===R?'Richtig. ':'Leider falsch. '),(s.w===R?'':'Richtig ist: '+R+'. ')+q[3]),el('div','wz',knopf(dn(doc(q[4]))+', Seite '+q[5],'',()=>lies(q[4],q[5]))),w)}})}
 
 // Nachtmodus: dunkle Oberfläche und umgekehrte Handbuchseiten
-function nacht(an){document.documentElement.classList.toggle('nacht',an);for(const i of['nb','kb','vb'])$(i).setAttribute('aria-pressed',an)}
-for(const i of['nb','kb','vb'])$(i).onclick=()=>{const an=!document.documentElement.classList.contains('nacht');ls('nacht',an);nacht(an)};nacht(!!ls('nacht'));
+// Hell oder dunkel: ohne Wahl wie das Gerät, nach dem Antippen immer das Gegenteil von dem, was man gerade sieht
+const sysDunkel=matchMedia('(prefers-color-scheme:dark)'),SONNE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',MOND=$('nb').innerHTML;
+function nacht(){const m=ls('modus'),an=m?m==='dunkel':sysDunkel.matches,c=document.documentElement.classList;c.toggle('nacht',an);c.toggle('tag',!an);for(const i of['nb','kb','vb']){$(i).innerHTML=an?SONNE:MOND;$(i).setAttribute('aria-label',an?'Hell schalten':'Dunkel schalten');$(i).removeAttribute('aria-pressed')}}
+for(const i of['nb','kb','vb'])$(i).onclick=()=>{ls('modus',document.documentElement.classList.contains('nacht')?'hell':'dunkel');nacht()};if(ls('nacht')&&!ls('modus'))ls('modus','dunkel');ls('nacht',false);sysDunkel.addEventListener('change',nacht);nacht();
 
 // Nach unten ziehen aktualisiert: prüft die Version, holt Fehlendes und startet bei neuer Version neu. Das Rädchen dreht sich, bis alles fertig ist.
 let zi=null,ziehLauf=false,ziehUhr=0;const ZW=80;

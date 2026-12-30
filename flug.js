@@ -26,7 +26,7 @@ const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el(
 const breit=matchMedia('(min-width:900px)'),L1=el('div','t-not'),REITER=[['not','Notfall'],['spick','Spickzettel'],['weg','Strecke'],['buch','Bücher']];let tab='',offen='';
 function frei(){if(cur){cur=null;zeichnet?.cancel()}schirm.length=0}
 const nimm=(i,go)=>()=>{if(breit.matches)frei();const n=schirm.length;go();if(schirm.length>n)schirm.at(-1).id=i;marke()};
-function marke(){const i=schirm.at(-1)?.id||'';for(const b of L1.querySelectorAll('.zl'))b.toggleAttribute('aria-current',breit.matches&&!!i&&b.dataset.i===i);L1.hidden=breit.matches&&!tab&&!schirm.length&&!cur&&!$('q').value.trim()}
+function marke(){const i=schirm.at(-1)?.id||'';for(const b of L1.querySelectorAll('.zl'))b.toggleAttribute('aria-current',breit.matches&&!!i&&b.dataset.i===i);const s=!!C&&!tab&&!schirm.length&&!cur&&!$('q').value.trim(),k=document.body.classList;L1.hidden=breit.matches&&s;k.toggle('ruhig',s);k.toggle('alle',/ allen /.test($('wt').textContent))}
 const reihe=(i,t,s,go)=>{const b=knopf('','zl',nimm(i,go));b.dataset.i=i;b.append(el('b','',trenn(t).replace('L, R','L,\u00a0R')),el('span','',s.replace(/^(Drift Down|Druckverlust):.*/,'$1')));return b};
 const kreihe=i=>i==='cpdlc'?reihe(i,'CPDLC-Zeiten','Uplink Delay',zeigCpdlc):reihe(i,KA.k[i].t,KA.k[i].s,()=>karteAuf(i));
 function falt(i){const x=KA.k[i];if(breit.matches||!x.kern)return kreihe(i);
@@ -47,11 +47,11 @@ function liste(){L1.className='t-'+(tab||'leer');const K=[el('div','rt4',...REIT
   const su=ls('such')||[],se=(ls('zuletzt')||[]).filter(x=>doc(x[0]));
   if(su.length||se.length)K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('„'+t+'“','',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',nimm('',()=>lies(k,n))))))}
  L1.replaceChildren(...K);marke()}
-function heim(){if(!C)return;liste();$('ah').hidden=tab!=='buch';
+function heim(){if(!C)return;document.body.classList.remove('sucht');liste();$('ah').hidden=tab!=='buch';
  $('bu').replaceChildren(...breit.matches||!tab?neutral():[L1])}
 // Kopf und Liste wandern beim Drehen zwischen Seitenleiste und Startseite
 function platz(){if(breit.matches)$('sb').append($('kopf'),L1);else document.querySelector('main').before($('kopf'));if(C){if(!cur&&!schirm.length&&!$('q').value.trim())heim();else liste()}}
-breit.addEventListener('change',platz);document.querySelector('.kz h1').onclick=()=>{frei();tab='';offen='';if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};document.addEventListener('submit',e=>{if(e.target.id==='fo'&&(cur||schirm.length)){frei();sichten()}},true);
+new MutationObserver(marke).observe($('wt'),{childList:true,characterData:true,subtree:true});$('q').addEventListener('focus',()=>document.body.classList.add('sucht'));breit.addEventListener('change',platz);document.querySelector('.kz h1').onclick=()=>{frei();tab='';offen='';if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};document.addEventListener('submit',e=>{if(e.target.id==='fo'&&(cur||schirm.length)){frei();sichten()}},true);
 function weitere(){titel('Weitere Unterlagen');for(const g of['Weitere Unterlagen','Line Training','Lernblätter'])$('ki').append(el('h3','',g==='Weitere Unterlagen'?'Nachschlagen':g),...C.b.filter(c=>grp(c)===g).map(c=>row(c.t,(c.s&&c.s!==g&&c.s!=='Lernblatt'?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>buch(c.k))))}
 const zeigCpdlc=()=>$('cb').click();
 // Liste: links der Name, rechts der kurze Hinweis, immer eine Spalte

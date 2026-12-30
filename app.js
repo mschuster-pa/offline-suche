@@ -2,7 +2,7 @@
 // Handbuch-Suche: Daten liegen nach dem ersten Laden in der IndexedDB dieses Geräts, die App sendet nichts.
 // Schlüssel dort: katalog, t/<k>.txt.gz, d/<k>.<i> (PDF in 1-MB-Stücken), dok/<k> ({n:Bytes}, erst wenn das PDF vollständig ist), a/<name>.mp3.<i>
 // b/<k>-<seite>.webp stammt aus einer älteren Fassung und wird je Handbuch gelöscht, sobald dessen PDF da ist.
-const APP=14,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
+const APP=15,CV='2026-12-28a',TV='rcf-1',TP=[[431,"c42ce8af88094348"],[432,"1447f5bf94cbf28b"],[433,"ac17cd0f7ff3e6d6"],[434,"51e7d4c410a5bc2a"],[435,"6e8b8cbbd8f4c6bd"],[436,"f5c14e31120e865b"],[437,"8527d6f666101889"],[438,"74fb63554811be4e"],[439,"d0ea1fc46c5599bb"],[440,"294b66a3eaae362f"],[441,"14db2baa5dfd67bf"],[442,"81a011df2099626f"],[443,"97f9648ce5d4ebc7"],[444,"a969ad475016e476"],[445,"2cd94c8638a5d9cc"]],DV='2026-12-28c',STK=1e6;let suchwort='',zoom=1;
 const $=i=>document.getElementById(i),T={};let C=null,cur=null,y=0,db,lauf=0,urls=[],au=[];
 const KERN=['oma','fcom1','fcom2','fctm','qrh','afm','sep'];
 const auf=()=>new Promise((o,x)=>{const r=indexedDB.open('handbuch',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>o(r.result);r.onerror=()=>x(r.error)});

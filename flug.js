@@ -121,5 +121,20 @@ function runde(Q,t){const s={i:0,r:0,f:[],w:null,m:Q.map(q=>misch(q[2]))};oeffne
 function nacht(an){document.documentElement.classList.toggle('nacht',an);for(const i of['nb','kb','vb'])$(i).setAttribute('aria-pressed',an)}
 for(const i of['nb','kb','vb'])$(i).onclick=()=>{const an=!document.documentElement.classList.contains('nacht');ls('nacht',an);nacht(an)};nacht(!!ls('nacht'));
 
+// Nach unten ziehen aktualisiert: prüft die Version, holt Fehlendes und startet bei neuer Version neu. Das Rädchen dreht sich, bis alles fertig ist.
+let zi=null,ziehLauf=false,ziehUhr=0;const ZW=80;
+function radStand(d){const r=$('rad');r.hidden=false;r.className=d>=ZW?'da':'';r.style.transform='translate(-50%,'+Math.min(d,ZW+24)*.7+'px)';$('rr').style.transform='rotate('+d*3+'deg)';$('rt').textContent=d>=ZW?'Loslassen':'Zum Aktualisieren ziehen'}
+function radText(t,c){const r=$('rad');r.hidden=false;r.className=c;r.style.transform='translate(-50%,64px)';$('rr').style.transform='';$('rt').textContent=t}
+const radWeg=()=>{$('rad').hidden=true};
+async function aktualisiere(){if(ziehLauf)return;ziehLauf=true;clearTimeout(ziehUhr);radText('Wird aktualisiert …','dreht');const p=ms=>new Promise(o=>setTimeout(o,ms)),an=Date.now();let t='',c='gut';
+ try{while(prueft)await p(100);const v=await fetch('version.json?'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(v&&v.app>APP){radText('Neue Version wird geladen …','dreht');const g=await navigator.serviceWorker?.getRegistration();for(let i=0;i<90;i++){if(i%10===0)g?.update().catch(()=>{});const k=await caches.keys();if(k.includes('handbuch-'+v.app)&&!k.includes('handbuch-'+APP)){await p(300);location.reload();return}await p(1000)}t='Neue Version ist noch nicht bereit. Bitte später noch einmal.';c='warn'}
+  else{await pruefe();if(laeuft){t='Handbücher laden noch, siehe Startseite';c='warn'}else if(!v){t='Kein Internet. Version '+APP+' läuft offline.';c='warn'}else if($('pz').className==='gut')t='Aktuell, Version '+APP;else{t=$('pt').textContent;c='warn'}}
+ }catch{t='Aktualisieren ging nicht. Bitte noch einmal.';c='warn'}
+ await p(Math.max(0,700-(Date.now()-an)));ziehLauf=false;radText(t,c);ziehUhr=setTimeout(radWeg,c==='gut'?1800:3500)}
+addEventListener('touchstart',e=>{zi=null;if(ziehLauf||!C||e.touches.length!==1||scrollY>0||document.querySelector('dialog[open]')||e.target.closest?.('#wp,#vl,input,textarea,audio')||(cur&&(zoom!==1||lupe())))return;const t=e.touches[0];zi={x:t.clientX,y:t.clientY,q:null,d:0}},{passive:true});
+addEventListener('touchmove',e=>{if(!zi)return;const t=e.touches[0],dx=t.clientX-zi.x,dy=t.clientY-zi.y;if(e.touches.length>1||(zi.q===null&&(dy<-4||Math.abs(dx)>Math.max(8,dy)))){if(zi.q)radWeg();zi=null;return}if(dy>0&&dy>Math.abs(dx)&&e.cancelable)e.preventDefault();if(zi.q===null){if(dy<12)return;zi.q=true;clearTimeout(ziehUhr)}zi.d=Math.max(0,(dy-12)*.6);radStand(zi.d)},{passive:false});
+addEventListener('touchend',()=>{const z=zi;zi=null;if(!z?.q)return;if(z.d>=ZW)aktualisiere();else radWeg()});addEventListener('touchcancel',()=>{if(zi?.q)radWeg();zi=null});
+
 (async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
- if('serviceWorker'in navigator){const alt=navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!alt){pruefe();return}if(!cur&&!schirm.length&&!$('q').value&&!$('lk').value)location.reload();else haken('lauf','Neue Version ist bereit',['Sie startet, wenn du die App das nächste Mal öffnest.'])});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+ if('serviceWorker'in navigator){let alt=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!alt&&!ziehLauf){alt=true;pruefe();return}if(ziehLauf||(!cur&&!schirm.length&&!$('q').value&&!$('lk').value))location.reload();else haken('lauf','Neue Version ist bereit',['Sie startet, wenn du die App das nächste Mal öffnest.'])});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

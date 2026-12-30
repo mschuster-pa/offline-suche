@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30c';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-30d';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -50,13 +50,14 @@ function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===
   if(p.d.length)in1.append(el('p','leise mehr','Einzelheiten'),el('div','li1',...p.d.map(d=>zeileK(d,false))));if(i<n-1)in1.append(knopf('Weiter: '+g.p[i+1].z,'wt',()=>zeig(i+1,true)));s.append(kopf,in1);kopf.setAttribute('aria-expanded',i===auf1);return s})));
  function zeig(i,rolle){[...document.querySelectorAll('.ph')].forEach((s,j)=>{s.classList.toggle('an',j===i);s.firstChild.setAttribute('aria-expanded',j===i)});if(i>=0){setz(i);if(rolle)document.querySelectorAll('.ph')[i].scrollIntoView({block:'start'})}}})}
 // Zeilen im Checklistenstil "Punkt|Aktion", sonst als Satz
-const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');return b===undefined?el('p','',fett(a)):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
+// JA, NEIN und =… sind Antworten auf eine Frage, > ist eine kleine Zeile
+const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');if(b!==undefined&&(a==='JA'||a==='NEIN'||a[0]==='='))return el('div','an2 '+(a==='JA'?'ja':a==='NEIN'?'ne':'wa'),el('b','',a.replace('=','')),el('span','',fett(b)));if(a[0]==='>')return el('div','kl',el('span','',a.slice(1)),el('b','',b));return b===undefined?el('p','',el('span','',fett(a))):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
 const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
 // Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
 function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
- return[...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L])=>el('section','ab'+(t==='Nicht vergessen'?' nv':''),el('h3','',t),L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
+ return[...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L],i)=>el('section','ab'+(t==='Nicht vergessen'?' nv':'')+(t[0]==='?'?' fr':'')+(x.a&&i&&/^\??\d|^\?/.test(t)?' pf':''),el('h3','',t.replace(/^\?/,'')),x.a&&t!=='Nicht vergessen'||L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
 function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||(!i.startsWith('sp-')&&KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i)));if(i.startsWith('sp-'))not=false;oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
- $('ki').append(...inhalt(x),...x.v?[el('h3','qu','Passt dazu'),el('div','li1',...x.v.map(j=>zeileK(j)))]:[],
+ $('ki').append(el('div','z2',...inhalt(x)),...x.v?[el('h3','qu','Passt dazu'),el('div','li1',...x.v.map(j=>zeileK(j)))]:[],
   el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k)).replace(/ \(.*\)$/,'')+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
 // Funkspruch zum Ablesen: Felder ausfüllen, der Text darunter ändert sich mit. Ziffern stehen einzeln. Eingaben gelten 24 Stunden.
 function funk(x){const F=Object.values(x.f)[0],d=ls('funk'),W=d&&Date.now()-d.t<864e5?d.w:{},I={},sp=el('div','fs'),merk=()=>{ls('funk',{w:W,t:Date.now()});zeig()};

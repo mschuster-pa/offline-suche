@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30f';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-30g';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -16,25 +16,29 @@ function sichten(){const v=!!cur,s=schirm.length>0,x=v||s;$('v').hidden=!v;$('ku
 function male(){const s=schirm.at(-1);$('ki').replaceChildren();$('ku').className='';$('ks').hidden=$('kn').hidden=true;s.f()}
 function oeffne(f){if(schirm.length)schirm.at(-1).y=scrollY;else y=scrollY;schirm.push({f,y:0});male();sichten();scrollTo(0,0)}
 function zurueck(){schirm.pop();const s=schirm.at(-1);if(s)male();else if(!$('q').value.trim())heim();sichten();scrollTo(0,s?s.y||0:y)}
-$('kz').onclick=zurueck;$('kh').onclick=()=>{schirm.length=0;if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};
+$('kz').onclick=zurueck;$('kh').onclick=()=>{schirm.length=0;tab='';offen='';if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};
 const titel=t=>{$('kt').textContent=t};
 
 // Startseite: Sofort, Strecke, Werkzeuge, Handbücher. Alles in festen Spalten.
 const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el('span','',s)]:[]);return b};
 // Startseite nach dem Muster des QRH: vier farbige Reiter, darunter eine Liste. iPhone: antippen klappt die Kernschritte auf.
 // Breiter Bildschirm: Suche, Reiter und Liste bleiben links stehen, die Karte ist rechts offen.
-const breit=matchMedia('(min-width:900px)'),L1=el('div','t-not'),REITER=[['not','Notfall'],['spick','Spickzettel'],['weg','Strecke'],['buch','Bücher']],ERSTE='mi-motor';let tab='not',offen=ERSTE;
+const breit=matchMedia('(min-width:900px)'),L1=el('div','t-not'),REITER=[['not','Notfall'],['spick','Spickzettel'],['weg','Strecke'],['buch','Bücher']];let tab='',offen='';
 function frei(){if(cur){cur=null;zeichnet?.cancel()}schirm.length=0}
 const nimm=(i,go)=>()=>{if(breit.matches)frei();const n=schirm.length;go();if(schirm.length>n)schirm.at(-1).id=i;marke()};
-function marke(){const s=schirm.at(-1),i=s?s.id:!cur&&!$('q').value.trim()?ERSTE:'';for(const b of L1.querySelectorAll('.zl'))b.toggleAttribute('aria-current',breit.matches&&b.dataset.i===i)}
+function marke(){const i=schirm.at(-1)?.id||'';for(const b of L1.querySelectorAll('.zl'))b.toggleAttribute('aria-current',breit.matches&&!!i&&b.dataset.i===i);L1.hidden=breit.matches&&!tab&&!schirm.length&&!cur&&!$('q').value.trim()}
 const reihe=(i,t,s,go)=>{const b=knopf('','zl',nimm(i,go));b.dataset.i=i;b.append(el('b','',trenn(t).replace('L, R','L,\u00a0R')),el('span','',s.replace(/^(Drift Down|Druckverlust):.*/,'$1')));return b};
 const kreihe=i=>i==='cpdlc'?reihe(i,'CPDLC-Zeiten','Uplink Delay',zeigCpdlc):reihe(i,KA.k[i].t,KA.k[i].s,()=>karteAuf(i));
 function falt(i){const x=KA.k[i];if(breit.matches||!x.kern)return kreihe(i);
  const an=offen===i,b=reihe(i,x.t,x.s,()=>{offen=an?'':i;liste();L1.querySelector('.fa')?.scrollIntoView({block:'nearest'})});b.setAttribute('aria-expanded',an);if(!an)return b;
  return el('div','fa',b,kern(x),knopf('Ganze Karte','',()=>karteAuf(i,true)))}
-function liste(){L1.className='t-'+tab;const K=[el('div','rt4',...REITER.map(([id,t])=>{const b=knopf(t,'x-'+id,()=>{tab=id;if(!breit.matches&&L1.getBoundingClientRect().top<0)L1.scrollIntoView();liste();$('ah').hidden=tab!=='buch'});b.setAttribute('aria-pressed',tab===id);return b}))];
+// Neutraler Start: vier ruhige Felder und das zuletzt Benutzte, nichts ist vorgeöffnet
+const FELD={not:['Memory Items, Manöver','M12 3l10 18H2zM12 10v5M12 18v.1'],spick:['Kurz und zum Ablesen','M5 3h14v18H5zM9 8h6M9 12h6M9 16h4'],weg:['Pazifik, Atlantik, L888, P500','M4 19C4 9 20 15 20 5M4 19v.1M16 5h4v4'],buch:['OM-A, FCOM, FCTM, QRH','M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14']};
+function neutral(){const nur=breit.matches&&tab,zl=(ls('zuletzt')||[]).filter(x=>doc(x[0])).slice(0,4);return[...nur?[el('p','wl','Links ein Thema antippen.')]:[el('div','nt',...REITER.map(([id,t])=>{const b=knopf('','n-'+id,()=>{tab=id;offen='';heim();scrollTo(0,0)}),s=el('i','');s.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+FELD[id][1]+'"/></svg>';b.append(s,el('b','',t),el('span','',FELD[id][0]));return b}))],...zl.length?[ueber('Zuletzt gelesen'),el('div','zz',...zl.map(([k,n])=>reihe('',dn(doc(k)).replace(/ \(.*\)$/,''),'Seite '+n,()=>lies(k,n))))]:[]]}
+function liste(){L1.className='t-'+(tab||'leer');const K=[el('div','rt4',...REITER.map(([id,t])=>{const b=knopf(t,'x-'+id,()=>{tab=tab===id&&!breit.matches?'':id;offen='';if(!cur&&!schirm.length&&!$('q').value.trim()){heim();if(!tab)scrollTo(0,0);return}if(!breit.matches&&L1.getBoundingClientRect().top<0)L1.scrollIntoView();liste();$('ah').hidden=tab!=='buch'});b.setAttribute('aria-pressed',tab===id);return b}))];
  const G=(t,...R)=>K.push(ueber(t),el('div','zz',...R));
- if(tab!=='buch'&&!KA)K.push(el('p','leise','Die Karten laden mit Internet automatisch.'));
+ if(!tab){}
+ else if(tab!=='buch'&&!KA)K.push(el('p','leise','Die Karten laden mit Internet automatisch.'));
  else if(tab==='not'){for(const[t,I]of KA.m)G(t,...I.map(falt));G('Weitere Notfälle',...['sp-incap','sp-med','sp-mil','sp-mayday'].filter(i=>KA.k[i]).map(kreihe));G('Übersicht',reihe('memory','Alle auf einen Blick','Memory Items',memory))}
  else if(tab==='spick')for(const[t,I]of KA.sp||[])G(t,...I.map(kreihe));
  else if(tab==='weg'){K.push(el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',nimm(g.id,()=>gebiet(g.id,false))),knopf('Notfall','not',nimm(g.id,()=>gebiet(g.id,true)))))));G('Funk',...['sp-tiba'].filter(i=>KA.k[i]).map(kreihe),kreihe('cpdlc'))}
@@ -43,11 +47,11 @@ function liste(){L1.className='t-'+tab;const K=[el('div','rt4',...REITER.map(([i
   const su=ls('such')||[],se=(ls('zuletzt')||[]).filter(x=>doc(x[0]));
   if(su.length||se.length)K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('„'+t+'“','',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',nimm('',()=>lies(k,n))))))}
  L1.replaceChildren(...K);marke()}
-function heim(){if(!C)return;liste();$('ah').hidden=tab!=='buch';const x=KA?.k[ERSTE];
- $('bu').replaceChildren(...breit.matches?x?[el('h1','hk',x.t),el('div','z2',...inhalt(x)),knopf('Karte mit Quellen öffnen','big',()=>karteAuf(ERSTE,true))]:[]:[L1])}
+function heim(){if(!C)return;liste();$('ah').hidden=tab!=='buch';
+ $('bu').replaceChildren(...breit.matches||!tab?neutral():[L1])}
 // Kopf und Liste wandern beim Drehen zwischen Seitenleiste und Startseite
 function platz(){if(breit.matches)$('sb').append($('kopf'),L1);else document.querySelector('main').before($('kopf'));if(C){if(!cur&&!schirm.length&&!$('q').value.trim())heim();else liste()}}
-breit.addEventListener('change',platz);document.addEventListener('submit',e=>{if(e.target.id==='fo'&&(cur||schirm.length)){frei();sichten()}},true);
+breit.addEventListener('change',platz);document.querySelector('.kz h1').onclick=()=>{frei();tab='';offen='';if($('q').value){$('q').value='';$('fo').requestSubmit()}else heim();sichten();scrollTo(0,0)};document.addEventListener('submit',e=>{if(e.target.id==='fo'&&(cur||schirm.length)){frei();sichten()}},true);
 function weitere(){titel('Weitere Unterlagen');for(const g of['Weitere Unterlagen','Line Training','Lernblätter'])$('ki').append(el('h3','',g==='Weitere Unterlagen'?'Nachschlagen':g),...C.b.filter(c=>grp(c)===g).map(c=>row(c.t,(c.s&&c.s!==g&&c.s!=='Lernblatt'?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>buch(c.k))))}
 const zeigCpdlc=()=>$('cb').click();
 // Liste: links der Name, rechts der kurze Hinweis, immer eine Spalte
@@ -68,8 +72,8 @@ function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===
   if(p.d.length)in1.append(el('p','leise mehr','Einzelheiten'),el('div','li1',...p.d.map(d=>zeileK(d,false))));if(i<n-1)in1.append(knopf('Weiter: '+g.p[i+1].z,'wt',()=>zeig(i+1,true)));s.append(kopf,in1);kopf.setAttribute('aria-expanded',i===auf1);return s})));
  function zeig(i,rolle){[...document.querySelectorAll('.ph')].forEach((s,j)=>{s.classList.toggle('an',j===i);s.firstChild.setAttribute('aria-expanded',j===i)});if(i>=0){setz(i);if(rolle)document.querySelectorAll('.ph')[i].scrollIntoView({block:'start'})}}})}
 // Zeilen im Checklistenstil "Punkt|Aktion", sonst als Satz
-// JA, NEIN und =… sind Antworten auf eine Frage, > ist eine kleine Zeile
-const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');if(b!==undefined&&(a==='JA'||a==='NEIN'||a[0]==='='))return el('div','an2 '+(a==='JA'?'ja':a==='NEIN'?'ne':'wa'),el('b','',a.replace('=','')),el('span','',fett(b)));if(a[0]==='>')return el('div','kl',el('span','',a.slice(1)),el('b','',b));return b===undefined?el('p','',el('span','',fett(a))):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
+// =… ist eine Antwort auf eine Frage. Die Farbe folgt der Bedeutung: grün geht, gelb anders machen, rot Stopp, blau neutral. > ist eine kleine Zeile
+const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');if(a[0]==='='){const w=a.at(-1),[c,z]={'+':['ja','✓'],'~':['gelb','!'],'!':['ne','✕']}[w]||['wa','›'],i=el('i','',z);i.setAttribute('aria-hidden','true');return el('div','an2 '+c+(a.length>7?' lg':''),i,el('b','',a.slice(1,/[+~!=]$/.test(a)?-1:undefined)),el('span','',fett(b)))}if(a[0]==='>')return el('div','kl',el('span','',a.slice(1)),el('b','',b));return b===undefined?el('p','',el('span','',fett(a))):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
 const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
 // Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
 function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));

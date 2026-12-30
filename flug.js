@@ -12,7 +12,7 @@ async function kartenHolen(){try{if(await hol('kartenv')===KV)return;const g=asy
  await leg([['karten',k],['toc',t.t],['kartenv',KV]]);KA=k;TOC=t.t;if(!cur&&!schirm.length&&!$('q').value.trim())heim()}catch(e){console.warn(e)}}
 
 // Ansichten: Startseite/Suche (li) < Schirm-Stapel (ku) < Handbuchseite (v). Zurück geht immer genau einen Schritt.
-function sichten(){const v=!!cur,s=schirm.length>0,x=v||s;$('v').hidden=!v;$('ku').hidden=v||!s;$('kopf').hidden=$('st').hidden=$('li').hidden=x;$('pz').hidden=x||!$('pt').textContent}
+function sichten(){const v=!!cur,s=schirm.length>0,x=v||s;$('v').hidden=!v;$('ku').hidden=v||!s;$('kopf').hidden=$('st').hidden=$('li').hidden=x;$('pz').hidden=x||!$('pt').textContent;marke()}
 function male(){const s=schirm.at(-1);$('ki').replaceChildren();$('ku').className='';$('ks').hidden=$('kn').hidden=true;s.f()}
 function oeffne(f){if(schirm.length)schirm.at(-1).y=scrollY;else y=scrollY;schirm.push({f,y:0});male();sichten();scrollTo(0,0)}
 function zurueck(){schirm.pop();const s=schirm.at(-1);if(s)male();else if(!$('q').value.trim())heim();sichten();scrollTo(0,s?s.y||0:y)}
@@ -21,18 +21,33 @@ const titel=t=>{$('kt').textContent=t};
 
 // Startseite: Sofort, Strecke, Werkzeuge, Handbücher. Alles in festen Spalten.
 const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el('span','',s)]:[]);return b};
-function heim(){if(!C)return;const K=[];
- if(KA)K.push(ueber('Sofort'),el('div','k4 so',kachel('Memory Items','und Manöver','rt',memory),kachel('Rapid Descent','Druckverlust','rt',()=>karteAuf('mi-druck',true)),kachel('Loss of Thrust','Drift Down','rt',()=>karteAuf('mi-motor',true)),kachel('Freighter Descent','Feuer Main Deck','rt',()=>karteAuf('mi-feuer',true))),
-  // Direkt nach einem Update liegen kurz noch die alten Karten ohne Spickzettel im Speicher
-  ...KA.sp?[ueber('Spickzettel'),el('div','k4 sk',kachel('Alle Themen',KA.sp.flatMap(x=>x[1]).length+' Karten','',()=>oeffne(spick)),kachel('TIBA-Call','Afghanistan','',()=>karteAuf('sp-tiba')),kachel('MAYDAY, PAN','zum Ablesen','',()=>karteAuf('sp-mayday')),kachel('RCF am DP','zu wenig Fuel','',()=>karteAuf('sp-rcf')))]:[],
-  ueber('Strecke'),el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',()=>gebiet(g.id,false)),knopf('Notfall','not',()=>gebiet(g.id,true))))));
- else K.push(el('p','leise','Die Schnellkarten für Pazifik, Atlantik und L888 laden mit Internet automatisch.'));
- const fav=ls('fav')||[],no=Object.keys(ls('notiz')||{}),z=n=>n?n+' gespeichert':'noch leer';
- K.push(ueber('Werkzeuge'),el('div','k4',kachel('Favoriten',z(fav.length),'',()=>oeffne(favoriten)),kachel('Notizen',z(no.length),'',()=>oeffne(notizen)),...KA?[kachel('Quiz',KA.quiz.length+' Fragen','',()=>oeffne(quiz))]:[],kachel('CPDLC-Zeiten','Uplink Delay','',zeigCpdlc)));
- K.push(ueber('Handbücher'),el('div','k4 hb1',...KERN.map(k=>kachel(doc(k).t.replace(' Manual',''),{oma:'Verfahren, Regeln',fcom1:'Normal, Limits',fcom2:'Systeme',fctm:'Training',qrh:'Checklisten',afm:'Flight Manual',sep:'Safety'}[k]||doc(k).s,'',()=>buch(k))),kachel('Weitere',C.b.length-KERN.length+' Unterlagen','',()=>oeffne(weitere))));
- const su=ls('such')||[],se=(ls('zuletzt')||[]).filter(x=>doc(x[0]));
- if(su.length||se.length)K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('„'+t+'“','',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',()=>lies(k,n)))));
- $('bu').replaceChildren(...K)}
+// Startseite nach dem Muster des QRH: vier farbige Reiter, darunter eine Liste. iPhone: antippen klappt die Kernschritte auf.
+// Breiter Bildschirm: Suche, Reiter und Liste bleiben links stehen, die Karte ist rechts offen.
+const breit=matchMedia('(min-width:900px)'),L1=el('div','t-not'),REITER=[['not','Notfall'],['spick','Spickzettel'],['weg','Strecke'],['buch','Bücher']],ERSTE='mi-motor';let tab='not',offen=ERSTE;
+function frei(){if(cur){cur=null;zeichnet?.cancel()}schirm.length=0}
+const nimm=(i,go)=>()=>{if(breit.matches)frei();const n=schirm.length;go();if(schirm.length>n)schirm.at(-1).id=i;marke()};
+function marke(){const s=schirm.at(-1),i=s?s.id:!cur&&!$('q').value.trim()?ERSTE:'';for(const b of L1.querySelectorAll('.zl'))b.toggleAttribute('aria-current',breit.matches&&b.dataset.i===i)}
+const reihe=(i,t,s,go)=>{const b=knopf('','zl',nimm(i,go));b.dataset.i=i;b.append(el('b','',trenn(t).replace('L, R','L,\u00a0R')),el('span','',s.replace(/^(Drift Down|Druckverlust):.*/,'$1')));return b};
+const kreihe=i=>i==='cpdlc'?reihe(i,'CPDLC-Zeiten','Uplink Delay',zeigCpdlc):reihe(i,KA.k[i].t,KA.k[i].s,()=>karteAuf(i));
+function falt(i){const x=KA.k[i];if(breit.matches||!x.kern)return kreihe(i);
+ const an=offen===i,b=reihe(i,x.t,x.s,()=>{offen=an?'':i;liste();L1.querySelector('.fa')?.scrollIntoView({block:'nearest'})});b.setAttribute('aria-expanded',an);if(!an)return b;
+ return el('div','fa',b,kern(x),knopf('Ganze Karte','',()=>karteAuf(i,true)))}
+function liste(){L1.className='t-'+tab;const K=[el('div','rt4',...REITER.map(([id,t])=>{const b=knopf(t,'x-'+id,()=>{tab=id;if(!breit.matches&&L1.getBoundingClientRect().top<0)L1.scrollIntoView();liste();$('ah').hidden=tab!=='buch'});b.setAttribute('aria-pressed',tab===id);return b}))];
+ const G=(t,...R)=>K.push(ueber(t),el('div','zz',...R));
+ if(tab!=='buch'&&!KA)K.push(el('p','leise','Die Karten laden mit Internet automatisch.'));
+ else if(tab==='not'){for(const[t,I]of KA.m)G(t,...I.map(falt));G('Weitere Notfälle',...['sp-incap','sp-med','sp-mil','sp-mayday'].filter(i=>KA.k[i]).map(kreihe));G('Übersicht',reihe('memory','Alle auf einen Blick','Memory Items',memory))}
+ else if(tab==='spick')for(const[t,I]of KA.sp||[])G(t,...I.map(kreihe));
+ else if(tab==='weg'){K.push(el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',nimm(g.id,()=>gebiet(g.id,false))),knopf('Notfall','not',nimm(g.id,()=>gebiet(g.id,true)))))));G('Funk',...['sp-tiba'].filter(i=>KA.k[i]).map(kreihe),kreihe('cpdlc'))}
+ else{G('Handbücher',...KERN.map(k=>reihe('b:'+k,doc(k).t.replace(' Manual',''),{oma:'Verfahren, Regeln',fcom1:'Normal, Limits',fcom2:'Systeme',fctm:'Training',qrh:'Checklisten',afm:'Flight Manual',sep:'Safety'}[k]||doc(k).s,()=>buch(k))),reihe('weitere','Weitere',C.b.length-KERN.length+' Unterlagen',()=>oeffne(weitere)));
+  const z=n=>n?n+' gespeichert':'noch leer';G('Werkzeuge',reihe('fav','Favoriten',z((ls('fav')||[]).length),()=>oeffne(favoriten)),reihe('notiz','Notizen',z(Object.keys(ls('notiz')||{}).length),()=>oeffne(notizen)),...KA?[reihe('quiz','Quiz',KA.quiz.length+' Fragen',()=>oeffne(quiz))]:[],...C.a?.length?[reihe('ton','Anhören',C.a.length+' Aufnahmen',()=>{frei();if($('q').value){$('q').value='';$('fo').requestSubmit()}sichten();$('ah').hidden=false;$('ah').open=true;$('ah').scrollIntoView()})]:[]);
+  const su=ls('such')||[],se=(ls('zuletzt')||[]).filter(x=>doc(x[0]));
+  if(su.length||se.length)K.push(ueber('Zuletzt'),el('div','ch',...su.map(t=>knopf('„'+t+'“','',()=>{$('q').value=t;$('fo').requestSubmit()})),...se.map(([k,n])=>knopf(dn(doc(k)).replace(/ \(.*\)$/,'')+', S. '+n,'',nimm('',()=>lies(k,n))))))}
+ L1.replaceChildren(...K);marke()}
+function heim(){if(!C)return;liste();$('ah').hidden=tab!=='buch';const x=KA?.k[ERSTE];
+ $('bu').replaceChildren(...breit.matches?x?[el('h1','hk',x.t),el('div','z2',...inhalt(x)),knopf('Karte mit Quellen öffnen','big',()=>karteAuf(ERSTE,true))]:[]:[L1])}
+// Kopf und Liste wandern beim Drehen zwischen Seitenleiste und Startseite
+function platz(){if(breit.matches)$('sb').append($('kopf'),L1);else document.querySelector('main').before($('kopf'));if(C){if(!cur&&!schirm.length&&!$('q').value.trim())heim();else liste()}}
+breit.addEventListener('change',platz);document.addEventListener('submit',e=>{if(e.target.id==='fo'&&(cur||schirm.length)){frei();sichten()}},true);
 function weitere(){titel('Weitere Unterlagen');for(const g of['Weitere Unterlagen','Line Training','Lernblätter'])$('ki').append(el('h3','',g==='Weitere Unterlagen'?'Nachschlagen':g),...C.b.filter(c=>grp(c)===g).map(c=>row(c.t,(c.s&&c.s!==g&&c.s!=='Lernblatt'?c.s+', ':'')+c.n+(c.n>1?' Seiten':' Seite'),()=>buch(c.k))))}
 const zeigCpdlc=()=>$('cb').click();
 // Liste: links der Name, rechts der kurze Hinweis, immer eine Spalte
@@ -59,7 +74,7 @@ const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sin
 // Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
 function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
  return[...x.kern&&x.b.length>1?[el('section','kb',el('h3','',x.s),kern(x))]:[],...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L],i)=>el('section','ab'+(t==='Nicht vergessen'?' nv':'')+(t[0]==='?'?' fr':'')+(x.a&&i&&/^\??\d|^\?/.test(t)?' pf':''),el('h3','',t.replace(/^\?/,'')),x.a&&t!=='Nicht vergessen'||L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
-function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||(!i.startsWith('sp-')&&KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i)));if(i.startsWith('sp-'))not=false;oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
+function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||(!i.startsWith('sp-')&&KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i)));if(i.startsWith('sp-'))not=false;oeffne(()=>{schirm.at(-1).id=i;const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
  $('ki').append(el('div','z2',...inhalt(x)),...x.v?[el('h3','qu','Passt dazu'),el('div','li1',...x.v.map(j=>zeileK(j)))]:[],
   el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k)).replace(/ \(.*\)$/,'')+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
 // Funkspruch zum Ablesen: Felder ausfüllen, der Text darunter ändert sich mit. Ziffern stehen einzeln. Eingaben gelten 24 Stunden.
@@ -156,9 +171,9 @@ async function aktualisiere(){if(ziehLauf)return;ziehLauf=true;clearTimeout(zieh
   else{await pruefe();if(laeuft){t='Handbücher laden noch, siehe Startseite';c='warn'}else if(!v){t='Kein Internet. Version '+APP+' läuft offline.';c='warn'}else if($('pz').className==='gut')t='Aktuell, Version '+APP;else{t=$('pt').textContent;c='warn'}}
  }catch{t='Aktualisieren ging nicht. Bitte noch einmal.';c='warn'}
  await p(Math.max(0,700-(Date.now()-an)));ziehLauf=false;radText(t,c);ziehUhr=setTimeout(radWeg,c==='gut'?1800:3500)}
-addEventListener('touchstart',e=>{zi=null;if(ziehLauf||!C||e.touches.length!==1||scrollY>0||document.querySelector('dialog[open]')||e.target.closest?.('#wp,#vl,input,textarea,audio')||(cur&&(zoom!==1||lupe())))return;const t=e.touches[0];zi={x:t.clientX,y:t.clientY,q:null,d:0}},{passive:true});
+addEventListener('touchstart',e=>{zi=null;if(ziehLauf||!C||e.touches.length!==1||scrollY>0||document.querySelector('dialog[open]')||e.target.closest?.('#wp,#vl,input,textarea,audio')||(e.target.closest?.('#sb')&&$('sb').scrollTop>0)||(cur&&(zoom!==1||lupe())))return;const t=e.touches[0];zi={x:t.clientX,y:t.clientY,q:null,d:0}},{passive:true});
 addEventListener('touchmove',e=>{if(!zi)return;const t=e.touches[0],dx=t.clientX-zi.x,dy=t.clientY-zi.y;if(e.touches.length>1||(zi.q===null&&(dy<-4||Math.abs(dx)>Math.max(8,dy)))){if(zi.q)radWeg();zi=null;return}if(dy>0&&dy>Math.abs(dx)&&e.cancelable)e.preventDefault();if(zi.q===null){if(dy<12)return;zi.q=true;clearTimeout(ziehUhr)}zi.d=Math.max(0,(dy-12)*.6);radStand(zi.d)},{passive:false});
 addEventListener('touchend',()=>{const z=zi;zi=null;if(!z?.q)return;if(z.d>=ZW)aktualisiere();else radWeg()});addEventListener('touchcancel',()=>{if(zi?.q)radWeg();zi=null});
 
-(async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
+platz();(async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
  if('serviceWorker'in navigator){let alt=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!alt&&!ziehLauf){alt=true;pruefe();return}if(ziehLauf||(!cur&&!schirm.length&&!$('q').value&&!$('lk').value))location.reload();else haken('lauf','Neue Version ist bereit',['Sie startet, wenn du die App das nächste Mal öffnest.'])});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

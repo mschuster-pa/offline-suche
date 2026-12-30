@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30b';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-30c';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -23,6 +23,8 @@ const titel=t=>{$('kt').textContent=t};
 const kachel=(t,s,c,go)=>{const b=knopf('',c,go);b.append(el('b','',t),...s?[el('span','',s)]:[]);return b};
 function heim(){if(!C)return;const K=[];
  if(KA)K.push(ueber('Sofort'),el('div','k4 so',kachel('Memory Items','und Manöver','rt',memory),kachel('Rapid Descent','Druckverlust','rt',()=>karteAuf('mi-druck',true)),kachel('Drift Down','Triebwerksausfall','rt',()=>karteAuf('mi-motor',true)),kachel('Freighter Descent','Feuer Main Deck','rt',()=>karteAuf('mi-feuer',true))),
+  // Direkt nach einem Update liegen kurz noch die alten Karten ohne Spickzettel im Speicher
+  ...KA.sp?[ueber('Spickzettel'),el('div','k4 sk',kachel('Alle Themen',KA.sp.flatMap(x=>x[1]).length+' Karten','',()=>oeffne(spick)),kachel('TIBA-Call','Afghanistan','',()=>karteAuf('sp-tiba')),kachel('MAYDAY, PAN','zum Ablesen','',()=>karteAuf('sp-mayday')),kachel('RCF am DP','zu wenig Fuel','',()=>karteAuf('sp-rcf')))]:[],
   ueber('Strecke'),el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Normal','ok',()=>gebiet(g.id,false)),knopf('Notfall','not',()=>gebiet(g.id,true))))));
  else K.push(el('p','leise','Die Schnellkarten für Pazifik, Atlantik und L888 laden mit Internet automatisch.'));
  const fav=ls('fav')||[],no=Object.keys(ls('notiz')||{}),z=n=>n?n+' gespeichert':'noch leer';
@@ -50,10 +52,21 @@ function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===
 // Zeilen im Checklistenstil "Punkt|Aktion", sonst als Satz
 const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');return b===undefined?el('p','',fett(a)):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
 const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
-function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i));oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
- const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
- $('ki').append(...vor.map(w=>el('p','ach',w)),...x.b.map(([t,L])=>el('section','ab',el('h3','',t),L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w))),
-  el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k))+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
+// Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
+function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));
+ return[...vor.map(w=>el('p','ach',w)),...x.r?[funk(x)]:[],...x.b.map(([t,L])=>el('section','ab'+(t==='Nicht vergessen'?' nv':''),el('h3','',t),L.some(z=>z.includes('|'))?zeilen(L):el(SCHRITT.test(t)&&L.length>1?'ol':'ul','',...L.map(z=>el('li','',fett(z)))))),...nach.map(w=>el('p','ach',fett(w)))]}
+function karteAuf(i,not){if(!KA?.k[i])return;not??=i.startsWith('mi-')&&i!=='mi-limits'||(!i.startsWith('sp-')&&KA.g.some(g=>g.e.some(x=>x[1].includes(i))&&!g.n.includes(i)));if(i.startsWith('sp-'))not=false;oeffne(()=>{const x=KA.k[i],n=gname(i);titel((n?n+': ':'')+x.t);$('ku').className=not?'rot':'gruen';knopfe('karte:'+i,x.t+(n?' '+n:''));
+ $('ki').append(...inhalt(x),...x.v?[el('h3','qu','Passt dazu'),el('div','li1',...x.v.map(j=>zeileK(j)))]:[],
+  el('h3','qu','Im Handbuch nachlesen'),el('div','ql',...x.q.map(([k,s,t])=>{const b=knopf('','',()=>lies(k,s));b.append(el('b','',t),el('span','',dn(doc(k)).replace(/ \(.*\)$/,'')+', Seite '+s));return b})),el('p','leise','Kurzfassung, Stand '+KA.stand+'. Verbindlich sind die gültigen Handbücher und Karten.'));const m=(ls('notiz')||{})['karte:'+i];if(m)$('ki').prepend(el('p','nz',m))})}
+// Funkspruch zum Ablesen: Felder ausfüllen, der Text darunter ändert sich mit. Ziffern stehen einzeln. Eingaben gelten 24 Stunden.
+function funk(x){const F=Object.values(x.f)[0],d=ls('funk'),W=d&&Date.now()-d.t<864e5?d.w:{},I={},sp=el('div','fs'),merk=()=>{ls('funk',{w:W,t:Date.now()});zeig()};
+ const wert=(k)=>{const v=(W[k]||'').trim().toUpperCase();if(!v)return el('mark','lu2',KA.fl[k][0]);return el('b','',v.replace(/([A-ZÄÖÜ])(?=\d)|(\d)(?=[\dA-ZÄÖÜ])/g,c=>c+'\u00A0'))};
+ const zeig=()=>sp.replaceChildren(...x.r.map(([t,s])=>{const p=el('p','fu');s.split(/(\{\w+\})/).forEach(z=>{const m=/^\{(\w+)\}$/.exec(z);p.append(m?wert(m[1]):z)});return el('section','ab',el('h3','',t),p)}));
+ const feld=k=>{const[t,b,a]=KA.fl[k];let i;if(Array.isArray(a)){i=el('select','');i.append(el('option','','–'),...a.map(o=>el('option','',o)));i.firstChild.value='';i.value=W[k]||''}else{i=el('input','');i.type='text';i.placeholder='z. B. '+b;if(a==='n')i.inputMode='numeric';i.autocomplete='off';i.autocapitalize='characters';i.spellcheck=false;i.value=W[k]||''}I[k]=i;i.oninput=()=>{W[k]=a==='n'?i.value.replace(/[^0-9]/g,''):i.value;merk()};return el('label','',el('span','',t),i)};
+ const setz=(k,v)=>{W[k]=v;I[k].value=v},kn=[];if(I&&F.includes('t1'))kn.push(knopf('Uhrzeit jetzt (UTC)','',()=>{setz('t1',new Date().toISOString().slice(11,16).replace(':',''));merk()}),knopf('Nächster Punkt erreicht','',()=>{setz('pos',W.nxt||'');setz('t1',W.t2||'');setz('nxt','');setz('t2','');merk();I.nxt.focus()}));
+ kn.push(knopf('Alles leeren','',()=>{for(const k of F)setz(k,'');merk()}));const g=el('div','ff',...F.map(feld));zeig();return el('div','fw',g,el('div','wz',...kn),sp)}
+function spick(){titel('Spickzettel');$('ku').className='gruen';const f=el('input','fi'),L=el('div','');f.type='search';f.placeholder='Thema suchen';f.setAttribute('aria-label','Thema suchen');f.autocomplete='off';
+ const zeig=()=>{const w=f.value.trim().toLowerCase(),P=i=>{const x=KA.k[i];return!w||(x.t+' '+x.s+' '+x.kw).toLowerCase().includes(w)};L.replaceChildren(...KA.sp.flatMap(([t,I])=>{const J=I.filter(P);return J.length?[el('h3','',t),el('div','li1',...J.map(i=>zeileK(i)))]:[]}));if(!L.children.length)L.append(el('p','leise','Kein Spickzettel dazu. Die große Suche auf der Startseite findet auch die Handbuchstellen.'))};f.oninput=zeig;zeig();$('ki').append(f,L)}
 
 // Stern und Notiz für Seiten und Karten. Schlüssel: "<handbuch>:<seite>" oder "karte:<id>"
 let ziel=null;
@@ -91,7 +104,7 @@ function buch(k){const c=doc(k);oeffne(()=>{titel(dn(c));const l=(ls('lese')||{}
 let vt=0;const vzu=()=>{$('vl').hidden=true;$('q').setAttribute('aria-expanded','false')};
 async function vorschlag(){const g=++vt,q=$('q').value.trim().replace(/\s+/g,' ').toLowerCase();if(q.length<2||!KA){vzu();return}TOC??=await hol('toc');if(g!==vt)return;
  const A=[],da=new Set,am=(t,x)=>{const i=t.indexOf(x);return i===0||(i>0&&/[^a-zäöüß0-9]/.test(t[i-1]))},put=(t,s,go,c)=>{const k=c+t.toLowerCase().replace(/[\s-]/g,'');if(A.length>=8||da.has(k))return;da.add(k);A.push([t,s,go])},such=t=>()=>{$('q').value=t;$('fo').requestSubmit()};
- const W=q.split(' '),K=Object.values(KA.k).map(x=>{const n=gname(x.id),t=((n?n+' ':'')+x.t+' '+x.s).toLowerCase();return[x,n,W.every(w=>am(t,w))?(x.id.startsWith('mi-')?0:am(x.t.toLowerCase(),q)?1:2):W.every(w=>am(x.kw,w))?3:9]}).filter(x=>x[2]<9).sort((a,b)=>a[2]-b[2]);
+ const W=q.split(' '),K=Object.values(KA.k).map(x=>{const n=gname(x.id),t=((n?n+' ':'')+x.t+' '+x.s).toLowerCase();return[x,n,W.every(w=>am(t,w))?(/^(sp|mi)-/.test(x.id)?0:am(x.t.toLowerCase(),q)?1:2):W.every(w=>am(x.kw,w))?(x.id.startsWith('sp-')?.5:3):9]}).filter(x=>x[2]<9).sort((a,b)=>a[2]-b[2]);
  for(const[x,n]of K.slice(0,3))put((n?n+': ':'')+x.t,'Schnellkarte',()=>{vzu();$('q').blur();karteAuf(x.id)},'k');
  const l=W.at(-1),vor=q.slice(0,q.length-l.length);let z=0;if(vor)for(const G of KA.syn)for(const t of G)if(t.startsWith(q)&&z<2){z++;put(t,'Suchen',such(t),'s')}
  if(!vor){for(const G of KA.syn)for(const t of G)if(t.startsWith(q)&&z<2){z++;put(t[0].toUpperCase()+t.slice(1),'Suchen',such(t),'s')}z=0;for(const w of KA.woerter)if(w.toLowerCase().startsWith(q)&&z<3){z++;put(w,'Suchen',such(w),'s')}}
@@ -103,7 +116,12 @@ $('q').addEventListener('input',vorschlag);$('q').addEventListener('focus',vorsc
 // Suche: gleichbedeutende Begriffe, passende Schnellkarten, Vorschläge bei Tippfehlern
 function auchSuchen(q){const G=(KA?.syn||[]).filter(g=>g.includes(q)),A=[...new Set(G.flat())].filter(t=>t!==q&&!t.includes(q)&&!q.includes(t));return A.filter(t=>!A.some(u=>u!==t&&t.includes(u)))}
 function auchZeile(A){return el('p','auch','Auch gesucht: '+A.slice(1).map(a=>a.q).join(', ')+'. ',knopf('Nur „'+A[0].q+'“','kl',()=>{nurGenau=true;$('fo').requestSubmit()}))}
-function kartenZu(Q){if(!KA)return[];const t=x=>(x.t+' '+x.s+' '+x.kw+' '+gname(x.id)).toLowerCase();return Object.values(KA.k).filter(x=>Q.some(q=>q.length>2&&q.split(' ').every(w=>t(x).includes(w)))).slice(0,8).map(x=>row((gname(x.id)?gname(x.id)+': ':'')+x.t,x.s,()=>karteAuf(x.id)))}
+// Beste Karte steht ganz oben und offen in den Treffern, weitere als Zeilen darunter
+function kartenZu(Q){if(!KA)return[];const wort=(t,q)=>new RegExp('(^|[^a-z0-9äöüß])'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9äöüß])').test(t),K=[];
+ for(const x of Object.values(KA.k)){const t=x.t.toLowerCase(),a=(x.t+' '+x.s+' '+x.kw+' '+gname(x.id)).toLowerCase();let p=99;Q.forEach((q,i)=>{if(q.length<3)return;const n=(x.kw.includes('|'+q+'|')?0:wort(t,q)?1:wort(x.kw,q)?3:q.split(' ').every(w=>a.includes(w))?6:99)+(i?2:0);p=Math.min(p,n)});if(p<99)K.push([p+(x.id.startsWith('sp-')?0:x.id.startsWith('mi-')?.3:.6),x])}
+ K.sort((a,b)=>a[0]-b[0]);if(!K.length)return[];const[p,b]=K[0],A=[];let R=K.map(x=>x[1]);
+ if(p<4&&!gname(b.id)){R=R.slice(1);A.push(el('div','tk',el('h3','tt',b.t),...inhalt(b),knopf('Karte mit Quellen öffnen','big',()=>karteAuf(b.id))))}
+ return[...A,...R.slice(0,7).map(x=>row((gname(x.id)?gname(x.id)+': ':'')+x.t,x.s,()=>karteAuf(x.id)))]}
 function abstand(a,b,max){if(Math.abs(a.length-b.length)>max)return 9;let v=Array.from({length:b.length+1},(_,i)=>i),vv;for(let i=1;i<=a.length;i++){const n=[i];let k=i;for(let j=1;j<=b.length;j++){n[j]=Math.min(v[j]+1,n[j-1]+1,v[j-1]+(a[i-1]!==b[j-1]));if(vv&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])n[j]=Math.min(n[j],vv[j-2]+1);k=Math.min(k,n[j])}if(k>max)return 9;vv=v;v=n}return v[b.length]}
 let WS=null;function meintest(q){if(!WS||WS.n!==Object.keys(T).length){const M=new Map;for(const P of Object.values(T))for(const p of P)for(const w of p.toLowerCase().match(/[a-zäöüß][a-zäöüß0-9-]{3,}/g)||[])M.set(w,(M.get(w)||0)+1);for(const g of KA?.syn||[])for(const t of g)if(!t.includes(' '))M.set(t,(M.get(t)||0)+50);WS={n:Object.keys(T).length,M}}
  const W=q.split(' ').map(w=>{if(w.length<4||WS.M.has(w))return[w];const max=w.length<7?1:2;return[...WS.M].filter(x=>x[1]>2).map(([t,n])=>[t,abstand(w,t,max),n]).filter(x=>x[1]<=max).sort((a,b)=>a[1]-b[1]||b[2]-a[2]).slice(0,3).map(x=>x[0])});if(W.some(x=>!x.length))return[];
@@ -111,9 +129,9 @@ let WS=null;function meintest(q){if(!WS||WS.n!==Object.keys(T).length){const M=n
 
 // Quiz: 10 zufällige Fragen, nach jeder Antwort Erklärung und Handbuchseite
 const misch=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function quiz(){titel('Quiz');$('ki').append(el('p','leise','10 Fragen, nach jeder Antwort siehst du die Erklärung und die Handbuchseite.'),el('div','th',...[['','Gemischt'],['pac','Pazifik'],['nat','Atlantik'],['l888','L888 und P500'],['sfo','SFO und Notfall'],['mem','Memory Items']].map(([id,t])=>{const Q=KA.quiz.filter(q=>!id||q[0]===id),b=knopf('','',()=>runde(misch(Q).slice(0,10),t)),r=(ls('quiz')||{})[t];b.append(el('b','',t),el('span','',Q.length+' Fragen'+(r?', zuletzt '+r:'')));return b})))}
+function quiz(){titel('Quiz');$('ki').append(el('p','leise','10 Fragen, nach jeder Antwort siehst du die Erklärung und die Handbuchseite.'),el('div','th',...[['','Gemischt'],['pac','Pazifik'],['nat','Atlantik'],['l888','L888 und P500'],['sfo','SFO und Notfall'],['mem','Memory Items'],['spk','Spickzettel']].map(([id,t])=>{const Q=KA.quiz.filter(q=>!id||q[0]===id),b=knopf('','',()=>runde(misch(Q).slice(0,10),t)),r=(ls('quiz')||{})[t];b.append(el('b','',t),el('span','',Q.length+' Fragen'+(r?', zuletzt '+r:'')));return b})))}
 function runde(Q,t){const s={i:0,r:0,f:[],w:null,m:Q.map(q=>misch(q[2]))};oeffne(()=>{titel('Quiz: '+t);const K=$('ki');
- if(s.i>=Q.length){const e=s.r+' von '+Q.length;if(!s.fertig){s.fertig=true;const R=ls('quiz')||{};R[t]=e;ls('quiz',R)}K.append(el('p','gross',e+' richtig'),el('div','wz',...s.f.length?[knopf('Falsche wiederholen','',()=>{schirm.pop();runde(misch(s.f),t)})]:[],knopf('Neue Runde','',()=>{const id={Pazifik:'pac',Atlantik:'nat','L888 und P500':'l888','SFO und Notfall':'sfo','Memory Items':'mem'}[t];schirm.pop();runde(misch(KA.quiz.filter(q=>!id||q[0]===id)).slice(0,10),t)}),knopf('Fertig','',zurueck)));return}
+ if(s.i>=Q.length){const e=s.r+' von '+Q.length;if(!s.fertig){s.fertig=true;const R=ls('quiz')||{};R[t]=e;ls('quiz',R)}K.append(el('p','gross',e+' richtig'),el('div','wz',...s.f.length?[knopf('Falsche wiederholen','',()=>{schirm.pop();runde(misch(s.f),t)})]:[],knopf('Neue Runde','',()=>{const id={Pazifik:'pac',Atlantik:'nat','L888 und P500':'l888','SFO und Notfall':'sfo','Memory Items':'mem','Spickzettel':'spk'}[t];schirm.pop();runde(misch(KA.quiz.filter(q=>!id||q[0]===id)).slice(0,10),t)}),knopf('Fertig','',zurueck)));return}
  const q=Q[s.i],R=q[2][0];K.append(el('p','leise','Frage '+(s.i+1)+' von '+Q.length),el('p','frage',q[1]),el('div','aw',...s.m[s.i].map(a=>{const b=knopf(a,s.w===null?'':a===R?'ri':a===s.w?'fa':'',()=>{if(s.w!==null)return;s.w=a;if(a===R)s.r++;else s.f.push(q);male();$('qw')?.scrollIntoView({block:'nearest'})});b.disabled=s.w!==null&&a!==R&&a!==s.w;return b})));
  if(s.w!==null){const w=knopf(s.i+1<Q.length?'Nächste Frage':'Ergebnis','big',()=>{s.i++;s.w=null;male();scrollTo(0,0)});w.id='qw';K.append(el('p','erk',el('b','',s.w===R?'Richtig. ':'Leider falsch. '),(s.w===R?'':'Richtig ist: '+R+'. ')+q[3]),el('div','wz',knopf(dn(doc(q[4]))+', Seite '+q[5],'',()=>lies(q[4],q[5]))),w)}})}
 

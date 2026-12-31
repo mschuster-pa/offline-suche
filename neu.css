@@ -86,3 +86,6 @@ dialog{border:0;border-radius:28px;box-shadow:0 40px 90px -20px #000c}dialog::ba
 @media(min-width:900px){.nav::before{inset:0}}
 .cs button,.cq button,.lk button,.kl{border-radius:22px}.cs{gap:6px}
 #ki>div>div>.iw,#ki>div>div>.iv{background:var(--bg);border-radius:18px;padding:0 16px;margin:0 0 8px;box-shadow:var(--sch);border:0}#ki>div>div>.iw>summary{border:0;padding:15px 0}#ki>div>div>.iv{padding:14px 16px}
+/* Knopf, wenn eine neue Version bereitliegt */
+#nv{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));min-height:50px;padding:0 24px;border:0;border-radius:25px;background:#ffc400;color:#14181c;font-weight:700;white-space:nowrap;box-shadow:0 12px 32px -6px #000a}@media(min-width:900px){#nv{bottom:24px}}
+body:has(#ku.rot:not([hidden])) #nv{display:none}

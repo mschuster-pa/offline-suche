@@ -177,7 +177,7 @@ function radText(t,c){const r=$('rad');r.hidden=false;r.className=c;r.style.tran
 const radWeg=()=>{$('rad').hidden=true};
 async function aktualisiere(){if(ziehLauf)return;ziehLauf=true;clearTimeout(ziehUhr);radText('Wird aktualisiert …','dreht');const p=ms=>new Promise(o=>setTimeout(o,ms)),an=Date.now();let t='',c='gut';
  try{while(prueft)await p(100);const v=await fetch('version.json?'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(v&&v.app>APP){radText('Neue Version wird geladen …','dreht');const g=await navigator.serviceWorker?.getRegistration();for(let i=0;i<90;i++){if(i%10===0)g?.update().catch(()=>{});const k=await caches.keys();if(k.includes('handbuch-'+v.app)&&!k.includes('handbuch-'+APP)){await p(300);location.reload();return}await p(1000)}t='Neue Version ist noch nicht bereit. Bitte später noch einmal.';c='warn'}
+  if(v&&v.app>APP){radText('Neue Version wird geladen …','dreht');const g=await navigator.serviceWorker?.getRegistration();for(let i=0;i<90;i++){if(i%10===0)g?.update().catch(()=>{});const k=await caches.keys();if(k.includes('handbuch-'+v.app)&&!k.includes('handbuch-'+APP)){await p(300);neustart();return}await p(1000)}t='Neue Version ist noch nicht bereit. Bitte später noch einmal.';c='warn'}
   else{await pruefe();if(laeuft){t='Handbücher laden noch, siehe Startseite';c='warn'}else if(!v){t='Kein Internet. Version '+APP+' läuft offline.';c='warn'}else if($('pz').className==='gut')t='Aktuell, Version '+APP;else{t=$('pt').textContent;c='warn'}}
  }catch{t='Aktualisieren ging nicht. Bitte noch einmal.';c='warn'}
  await p(Math.max(0,700-(Date.now()-an)));ziehLauf=false;radText(t,c);ziehUhr=setTimeout(radWeg,c==='gut'?1800:3500)}
@@ -185,5 +185,20 @@ addEventListener('touchstart',e=>{zi=null;if(ziehLauf||!C||e.touches.length!==1|
 addEventListener('touchmove',e=>{if(!zi)return;const t=e.touches[0],dx=t.clientX-zi.x,dy=t.clientY-zi.y;if(e.touches.length>1||(zi.q===null&&(dy<-4||Math.abs(dx)>Math.max(8,dy)))){if(zi.q)radWeg();zi=null;return}if(dy>0&&dy>Math.abs(dx)&&e.cancelable)e.preventDefault();if(zi.q===null){if(dy<12)return;zi.q=true;clearTimeout(ziehUhr)}zi.d=Math.max(0,(dy-12)*.6);radStand(zi.d)},{passive:false});
 addEventListener('touchend',()=>{const z=zi;zi=null;if(!z?.q)return;if(z.d>=ZW)aktualisiere();else radWeg()});addEventListener('touchcancel',()=>{if(zi?.q)radWeg();zi=null});
 
-platz();(async()=>{try{db=await auf();await start()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
- if('serviceWorker'in navigator){let alt=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!alt&&!ziehLauf){alt=true;pruefe();return}if(ziehLauf||(!cur&&!schirm.length&&!$('q').value&&!$('lk').value))location.reload();else haken('lauf','Neue Version ist bereit',['Sie startet, wenn du die App das nächste Mal öffnest.'])});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();
+// Neue Version starten: sofort, wenn nur Startseite, Liste oder Suche offen ist, sonst beim nächsten Zurückkommen in die App oder per Knopf.
+// Suche, Karte und Handbuchseite sind nach dem Neustart wieder da.
+let bereit=false;
+const wiederher=()=>{const i=schirm.at(-1)?.id;return!schirm.length||(!!KA?.k[i]&&!KA.k[i].f)||!!KA?.g.some(g=>g.id===i)||/^(ua|qa|az|memory)$/.test(i||'')};
+function neustart(){try{sessionStorage.setItem('weiter',JSON.stringify({q:$('q').value,s:!$('st').hidden&&!!$('tr').childElementCount||!!cur||!!schirm.length,tab,cur,w:suchwort,id:schirm.at(-1)?.id||'',y:scrollY,z:Date.now()}))}catch{}location.reload()}
+const tippt=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')||!!document.querySelector('dialog[open]');
+function neuBereit(zurueck){bereit=true;$('nv').hidden=false;haken('lauf','Neue Version ist geladen',['Tippe auf „Jetzt starten“. Du landest wieder an derselben Stelle.']);
+ let vor=0;try{vor=+sessionStorage.getItem('neustart')||0}catch{}if(Date.now()-vor<60000)return;// nie im Kreis neu starten
+ if(!tippt()&&!laeuft&&wiederher()&&(zurueck||(!cur&&!schirm.length))){try{sessionStorage.setItem('neustart',Date.now())}catch{}neustart()}}
+$('nv').onclick=()=>{$('nv').textContent='Startet …';neustart()};
+document.addEventListener('visibilitychange',()=>{if(bereit&&document.visibilityState==='visible')neuBereit(true)});
+function weiterDa(){let m=null;try{m=JSON.parse(sessionStorage.getItem('weiter'));sessionStorage.removeItem('weiter')}catch{}if(!m||!C||Date.now()-m.z>60000)return;
+ tab=m.tab||'';heim();if(m.q){$('q').value=m.q;if(m.s)$('fo').requestSubmit()}
+ if(m.id&&KA){tab=m.tab;if(KA.k[m.id])karteAuf(m.id);else if(KA.g.some(g=>g.id===m.id))gebiet(m.id,false);else({ua:()=>unann(),qa:()=>quickAction(),az:()=>eicasAZ(),memory:()=>memory()})[m.id]?.();if(schirm.length)schirm.at(-1).id=m.id;marke()}
+ if(m.cur){suchwort=m.w||'';seite(m.cur[0],m.cur[1])}else if(m.y)setTimeout(()=>scrollTo(0,m.y),m.q?900:60)}
+platz();(async()=>{try{db=await auf();await start();weiterDa()}catch(e){$('st').textContent='Der Speicher dieses Geräts ist nicht verfügbar. Bitte nicht im privaten Modus öffnen.'}
+ if('serviceWorker'in navigator){let alt=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!alt&&!ziehLauf){alt=true;pruefe();return}if(ziehLauf)neustart();else neuBereit(false)});navigator.serviceWorker.register('sw.js').catch(()=>{})}})();

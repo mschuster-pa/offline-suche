@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-30j';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-31a';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -73,7 +73,7 @@ function gebiet(id,not){const zst={not};oeffne(()=>{const g=KA.g.find(x=>x.id===
  function zeig(i,rolle){[...document.querySelectorAll('.ph')].forEach((s,j)=>{s.classList.toggle('an',j===i);s.firstChild.setAttribute('aria-expanded',j===i)});if(i>=0){setz(i);if(rolle)document.querySelectorAll('.ph')[i].scrollIntoView({block:'start'})}}})}
 // Zeilen im Checklistenstil "Punkt|Aktion", sonst als Satz
 // =… ist eine Antwort auf eine Frage. Die Farbe folgt der Bedeutung: grün geht, gelb anders machen, rot Stopp, blau neutral. > ist eine kleine Zeile
-const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b]=z.split('|');if(a[0]==='='){const w=a.at(-1),[c,z]={'+':['ja','✓'],'~':['gelb','!'],'!':['ne','✕']}[w]||['wa','›'],i=el('i','',z);i.setAttribute('aria-hidden','true');return el('div','an2 '+c+(a.length>7?' lg':''),i,el('b','',a.slice(1,/[+~!=]$/.test(a)?-1:undefined)),el('span','',fett(b)))}if(a[0]==='>')return el('div','kl',el('span','',a.slice(1)),el('b','',b));return b===undefined?el('p','',el('span','',fett(a))):el('div','',el('span','',fett(a)),el('b','',fett(b)))}));
+const zeilen=L=>el('div','ckz',...L.map(z=>{const[a,b,w]=z.split('|'),g=w?[el('em','gr',fett('('+w+')'))]:[];if(a[0]==='='){const w=a.at(-1),[c,z]={'+':['ja','✓'],'~':['gelb','!'],'!':['ne','✕']}[w]||['wa','›'],i=el('i','',z);i.setAttribute('aria-hidden','true');return el('div','an2 '+c+(a.length>7?' lg':''),i,el('b','',a.slice(1,/[+~!=]$/.test(a)?-1:undefined)),el('span','',fett(b)))}if(a[0]==='>')return el('div','kl',el('span','',a.slice(1)),el('b','',b));return b?el('div','',el('span','',fett(a)),el('b','',fett(b)),...g):el('p',w?'mg':'',el('span','',fett(a)),...g)}));
 const gname=i=>KA.g.find(g=>i.startsWith(g.id+'-'))?.t||'',SCHRITT=/^(Sofort|Sinken|Drift Down einleiten|Checkliste|So geht es|1\. Zur|2\. Höhe kann nicht)/;
 // Inhalt einer Karte: Funkspruch zum Ablesen, Hinweise, Blöcke. Wird auch oben in den Suchtreffern gezeigt.
 function inhalt(x){const vor=x.w.filter(w=>w.startsWith('QRH')),nach=x.w.filter(w=>!vor.includes(w));

@@ -1,7 +1,7 @@
 'use strict';
 // Startseite, Gebiete mit Schnellkarten (Normal/Notfall), Favoriten, Notizen, Verlauf, Inhaltsverzeichnis, Quiz, Nachtmodus, gleichbedeutende Suchbegriffe.
 // Karten und Verzeichnisse liegen verschlüsselt im Netz und danach in der IndexedDB. Favoriten, Notizen und Verlauf bleiben nur auf diesem Gerät (localStorage).
-const KV='2026-12-31b';let KA=null,TOC=null,nurGenau=false;const schirm=[];
+const KV='2026-12-31c';let KA=null,TOC=null,nurGenau=false;const schirm=[];
 const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));return true}catch{return v===undefined?null:false}};
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;e.append(...k);return e};
 const trenn=s=>s.replaceAll('/','/\u200B').replace('Mindestausrüstung','Mindest\u00ADausrüstung').replace('Triebwerksausfall','Triebwerks\u00ADausfall').replace('Systembeschreibung','System\u00ADbeschreibung').replace('Routenänderung','Routen\u00ADänderung');
@@ -39,7 +39,7 @@ function liste(){L1.className='t-'+(tab||'leer');const K=!breit.matches?[el('h2'
  const G=(t,...R)=>K.push(ueber(t),el('div','zz',...R));
  if(!tab){}
  else if(tab!=='buch'&&!KA)K.push(el('p','leise','Die Karten laden mit Internet automatisch.'));
- else if(tab==='not')for(const[t,I]of KA.nf)G(t,...I.map(falt));
+ else if(tab==='not'){if(KA.ei?.ua)G('QRH-Checklisten',...qrhGruppe());for(const[t,I]of KA.nf)G(t,...I.map(falt))}
  else if(tab==='flug')K.push(el('div','fp',...KA.ph.map(([t,s,L],i)=>{const an=phase===i,b=knopf('','fk',()=>{phase=an?-1:i;liste();const e=L1.querySelectorAll('.fk')[i];if(e.getBoundingClientRect().top<0)e.scrollIntoView();e.focus({preventScroll:true})});b.append(el('i','',String(i+1)),el('b','',t),el('span','',s));b.setAttribute('aria-expanded',an);return el('section',an?'an':'',b,...an?[el('div','fi1',...L.flatMap(([u,I])=>[...u?[el('h4','',u)]:[],...I.map(([j,w])=>kreihe(j,w))]))]:[])})));
  else if(tab==='weg'){K.push(el('div','st',...KA.g.map(g=>el('div','sz1',el('div','sn',el('b','',g.t),el('span','',g.s)),knopf('Ablauf','ok',nimm(g.id,()=>gebiet(g.id,false))),knopf('Notfall','not',nimm(g.id,()=>gebiet(g.id,true)))))));G('Funk auf der Strecke',kreihe('sp-tiba','Afghanistan: Call zum Ablesen, 125,2'),kreihe('cpdlc','Welcher Uplink Delay in welcher FIR?'))}
  else{G('Handbücher',...KERN.map(k=>reihe('b:'+k,doc(k).t.replace(' Manual',''),{oma:'Verfahren, Regeln',fcom1:'Normal, Limits',fcom2:'Systeme',fctm:'Training',qrh:'Checklisten',afm:'Flight Manual',sep:'Safety'}[k]||doc(k).s,()=>buch(k))),reihe('weitere','Weitere',C.b.length-KERN.length+' Unterlagen',()=>oeffne(weitere)));

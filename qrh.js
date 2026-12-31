@@ -23,12 +23,12 @@ async function verweise(d,p,k,n,g,bl){try{
  if(bl.isConnected)bl.append(...B)}catch(e){console.warn(e)}}
 
 // Eingabe und Meldung auf dieselben Wörter bringen: Motor, engine und ENG sind dasselbe
-const EW={engine:'eng',engines:'eng',motor:'eng',triebwerk:'eng',left:'l',links:'l',right:'r',rechts:'r',center:'c',centre:'c',mitte:'c',hydraulic:'hyd',hydraulics:'hyd',hydraulik:'hyd',pressure:'press',druck:'press',quantity:'qty',temperature:'temp',temperatur:'temp',system:'sys',valve:'vlv',generator:'gen',electrical:'elec',electric:'elec',alternate:'altn',xpdr:'transponder',equipment:'equip',flight:'flt',protection:'prot',forward:'fwd',limited:'limit',severe:'svr',separation:'sep',failure:'fail',isolation:'isln',supernumerary:'suprnmry',detector:'det',detection:'det',position:'pos',override:'ovrd',disconnect:'disc',disengaged:'disc',steering:'strg',single:'sgl',warnung:'warning',emergency:'emer',jettison:'jett',primary:'pri',demand:'dem',checklist:'chkl'},
+const EW={engine:'eng',engines:'eng',motor:'eng',triebwerk:'eng',left:'l',links:'l',right:'r',rechts:'r',center:'c',centre:'c',mitte:'c',hydraulic:'hyd',hydraulics:'hyd',hydraulik:'hyd',pressure:'press',druck:'press',quantity:'qty',temperature:'temp',temperatur:'temp',system:'sys',valve:'vlv',generator:'gen',electrical:'elec',electric:'elec',alternate:'altn',xpdr:'transponder',equipment:'equip',flight:'flt',protection:'prot',forward:'fwd',limited:'limit',severe:'svr',separation:'sep',failure:'fail',isolation:'isln',supernumerary:'suprnmry',detector:'det',detection:'det',position:'pos',override:'ovrd',disconnect:'disc',disengaged:'disc',steering:'strg',single:'sgl',warnung:'warning',emergency:'emer',jettison:'jett',primary:'pri',demand:'dem',checklist:'chkl',evakuierung:'evacuation',evakuieren:'evacuation',evakuiert:'evacuation',evac:'evacuation',evacuate:'evacuation',räumung:'evacuation',notwasserung:'ditching',bombe:'bomb',rauch:'smoke',feuer:'fire'},
  EO=/^(l|r|c|[lcr1-4]([+][lcr])+|c?[12]|[12][lr]|aft|fwd|captain|f|o)$/,
  ewort=s=>s.toLowerCase().replace(/[–—]/g,'-').split(/[^a-z0-9+äöü]+/).filter(Boolean).map(w=>EW[w]||w);
 let EM=null;
 function meldSuche(q){const M=KA?.ei?.m;if(!M)return[];if(EM?.v!==KA.v)EM={v:KA.v,L:M.map(m=>{const w=ewort(m.t);return{m,w,b:w.filter(x=>!EO.test(x)),j:w.filter(x=>!EO.test(x)).join('')}})};
- const eicas=/\b(eicas|meldung|message|checkliste?)\b/i.test(q),Q=ewort(q.replace(/\b(eicas|meldung(en)?|message|msg|checklisten?|checklist|qrh|nnc)\b/gi,' '));if(!Q.length||Q.join('').length<2)return[];
+ const eicas=/\b(eicas|meldung|message|checkliste?)\b/i.test(q),Q=ewort(q.replace(/\b(eicas|meldung(en)?|(?<!fmc )(?<!satcom )message|msg|checklisten?|checklist|qrh|nnc)\b/gi,' ')),erst=/checklist/i.test(q)?-1:1;if(!Q.length||Q.join('').length<2)return[];
  const O=Q.filter(x=>EO.test(x)),B=Q.filter(x=>!EO.test(x)),J=B.join(''),R=[];if(!B.length)return[];
  for(const e of EM.L){let r=9;const op=O.every(x=>e.w.includes(x));
   if(op&&e.j===J)r=e.w.length===Q.length?0:O.length?.2:.4;
@@ -37,8 +37,8 @@ function meldSuche(q){const M=KA?.ei?.m;if(!M)return[];if(EM?.v!==KA.v)EM={v:KA.
   else if(J.length>5&&e.j.length>5&&e.j.startsWith(J)&&op)r=1;
   else if(J.length>6&&op){const x=abstand(J,e.j,J.length>10?2:1);if(x<3)r=3+x}
   if(r<9)R.push([r,e.m])}
- R.sort((a,b)=>a[0]-b[0]||(b[1].e||0)-(a[1].e||0));R.wort=Q.length;R.eicas=eicas;return R}
-const meldVor=q=>{const R=meldSuche(q);return R.filter(x=>x[0]<3||!R.some(y=>y[0]<3)).slice(0,q.includes(' ')?5:3).map(x=>x[1])};
+ R.sort((a,b)=>a[0]-b[0]||erst*((b[1].e||0)-(a[1].e||0)));R.wort=Q.length;R.eicas=eicas;return R}
+const meldVor=q=>{if(/^un-?an/i.test(q)&&KA?.ei)return[{t:'Unannunciated Checklists',l:'UA-1'}];const R=meldSuche(q);return R.filter(x=>x[0]<3||!R.some(y=>y[0]<3)).slice(0,q.includes(' ')?5:3).map(x=>x[1])};
 const stf=m=>'st-'+({Warning:'w',Caution:'c',Advisory:'a'}[m.v?.[0]?.[0]]||'n');
 const zurCheckliste=m=>{suchwort=m.t.toLowerCase();seite('qrh',m.p)};
 // Alles zu einer Meldung in einem Kasten: Stufe, Bedeutung, die Checkliste als Originalausschnitt, Knopf zur Seite
@@ -55,8 +55,17 @@ async function ausschnitt(m,a){try{const d=await dok('qrh');if(!d||!a.isConnecte
 const mzeile=m=>{const b=row(m.t,(m.v?.[0]?.[0]?m.v[0][0]+'. ':'')+(m.v?.[0]?.[2]||(m.e?'EICAS-Meldung':'Checkliste ohne EICAS-Meldung')),()=>{wunsch=m;$('q').value=(m.e?'EICAS ':'Checkliste ')+m.t;$('fo').requestSubmit()});b.classList.add(stf(m));return b};
 // Genau eine Meldung getroffen: Kasten offen, übrige Textstellen eingeklappt. Sonst Liste der passenden Meldungen.
 let wunsch=null;// aus der Liste angetippte Meldung
-function meldungen(q){const W=wunsch;wunsch=null;const R=meldSuche(q),nix={t:[],genau:'',zeig(){}};if(!R.length)return nix;const G=R.filter(x=>x[0]<1),t=[];let K=null;
- if(G.length&&(R.wort>1||R.eicas)&&(G.length===1||G[0][0]<G[1][0]||G[0][0]===0))K=G[0][1];
+const zumZiel=m=>m.p?zurCheckliste(m):oeffne(()=>{titel(m.t);$('ki').append(kasten(m))});
+// Verzeichnisse wie vorn im QRH, jede Zeile springt direkt zur Checkliste
+const qzeile=m=>reihe('q:'+m.t+m.p,m.t,m.l?'QRH '+m.l+', Seite '+m.p:(m.v?.[0]?.[0]||'')+', nur FCOM 2',()=>zumZiel(m));
+function verzeichnis(t,I,h){const M=I.map(i=>KA.ei.m[i]);oeffne(()=>{titel(t);$('ku').className='rot';$('ki').append(el('p','leise',h),el('div','zz',...M.map(qzeile)))})}
+const unann=()=>verzeichnis('Unannunciated Checklists',KA.ei.ua,'Alle '+KA.ei.ua.length+' Checklisten ohne EICAS-Meldung, in der Reihenfolge des QRH. Antippen öffnet die Checkliste.');
+const quickAction=()=>verzeichnis('Quick Action Index',KA.ei.qa,'Wie auf der ersten Seite des QRH. Antippen öffnet die Checkliste.');
+function eicasAZ(){oeffne(()=>{titel('EICAS-Meldungen A bis Z');$('ku').className='rot';const f=el('input','fi'),L=el('div','zz'),M=KA.ei.m.filter(m=>m.e).sort((a,b)=>a.t.localeCompare(b.t));f.type='search';f.placeholder='Meldung suchen';f.setAttribute('aria-label','Meldung suchen');f.autocomplete='off';
+ const z=()=>{const w=f.value.trim().toUpperCase();L.replaceChildren(...M.filter(m=>!w||m.t.includes(w)).map(m=>{const b=qzeile(m);b.classList.add(stf(m));return b}))};f.oninput=z;$('ki').append(f,L);z()})}
+const qrhGruppe=()=>{const m=t=>KA.ei.m.find(m=>m.t===t&&m.p);return[qzeile(m('Evacuation')),qzeile(m('Fire Eng on Ground L, R')),reihe('ua','Unannunciated Checklists','Alle '+KA.ei.ua.length+' ohne EICAS-Meldung',unann),reihe('qa','Quick Action Index','Die '+KA.ei.qa.length+' dringendsten Checklisten',quickAction),reihe('az','EICAS-Meldungen A bis Z',KA.ei.m.filter(m=>m.e).length+' Meldungen',eicasAZ)]};
+function meldungen(q){const W=wunsch;wunsch=null;if(/^(un-?ann|ohne eicas)/i.test(q)&&KA?.ei)return{t:[ueber('Unannunciated Checklists ('+KA.ei.ua.length+')'),el('div','zz',...KA.ei.ua.map(i=>qzeile(KA.ei.m[i])))],genau:'Unannunciated Checklists',zeig(){}};const R=meldSuche(q),nix={t:[],genau:'',zeig(){}};if(!R.length)return nix;const G=R.filter(x=>x[0]<1),t=[];let K=null;
+ if(G.length&&(R.wort>1||R.eicas||!G[0][1].e)&&(G.length===1||G[0][0]<G[1][0]||G[0][0]===0))K=G[0][1];
  if(W)K=W;const F=!K&&!R.some(x=>x[0]<3);if(F&&R.length===1)K=R[0][1];
  let rest=R.filter(x=>x[1]!==K&&(x[0]<3||F));if(K&&!F&&R.wort>1)rest=rest.filter(x=>x[0]<=1);rest=rest.map(x=>x[1]);
  if(K)t.push(ueber(F?'Meinst du diese Meldung?':K.e?'EICAS-Meldung':'QRH-Checkliste'),K.kasten=kasten(K));

@@ -89,3 +89,5 @@ dialog{border:0;border-radius:28px;box-shadow:0 40px 90px -20px #000c}dialog::ba
 /* Knopf, wenn eine neue Version bereitliegt */
 #nv{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));min-height:50px;padding:0 24px;border:0;border-radius:25px;background:#ffc400;color:#14181c;font-weight:700;white-space:nowrap;box-shadow:0 12px 32px -6px #000a}@media(min-width:900px){#nv{bottom:24px}}
 body:has(#ku.rot:not([hidden])) #nv{display:none}
+/* Kein eigenes Nachrücken des Browsers, das macht halte() auf jedem Gerät gleich */
+html,#sb{overflow-anchor:none}
